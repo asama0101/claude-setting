@@ -13,9 +13,10 @@ cd claude-setting
 
 | できること | 内容 |
 |---|---|
-| 作業ルール | 進め方を、`CLAUDE.md`・`rules/`（4 件）・`reference/`（5 件）で決める。 |
+| 作業ルール | 進め方を、`CLAUDE.md`・`rules/`（4 件）・`reference/`（6 件）で決める。 |
 | 破壊的コマンドの確認 | `git reset --hard`・`git clean`・`rm -rf` など、元に戻しにくい 11 件のコマンドの前に、確認を出す。 |
 | Git/GitHub のフロー | hook が、作業ブランチ → コミット → push → PR → ユーザーが squash マージ → タグ・リリースの順を守らせる。 |
+| SPEC・ADR・実装計画の管理 | hook が、`docs/spec/`・`docs/adr/`・`docs/plans/` の置き場と台帳（`docs/README.md`）を守らせる。superpowers と grill-spec が既定の置き場に作った文書は、移すまで commit を拒否する。規則は [reference/docs-rules.md](reference/docs-rules.md)。 |
 | トースト通知 | 許可の確認・選択肢の質問・質問や依頼で終わる応答のときに、Windows のトースト通知を出す。 |
 | スキル `ponytail` | コードの変更を最小にするスキル 6 件（`skills/`）。 |
 

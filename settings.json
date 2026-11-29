@@ -123,6 +123,16 @@
             "timeout": 10
           }
         ]
+      },
+      {
+        "matcher": "Edit|Write|NotebookEdit|Bash",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "py \"$HOME/.claude/hooks/docs_guard.py\" pre-tool || python3 \"$HOME/.claude/hooks/docs_guard.py\" pre-tool || python \"$HOME/.claude/hooks/docs_guard.py\" pre-tool || true",
+            "timeout": 15
+          }
+        ]
       }
     ],
     "PostToolUse": [
@@ -132,6 +142,16 @@
           {
             "type": "command",
             "command": "py \"$HOME/.claude/hooks/git_flow.py\" post-tool || python3 \"$HOME/.claude/hooks/git_flow.py\" post-tool || python \"$HOME/.claude/hooks/git_flow.py\" post-tool || true",
+            "timeout": 15
+          }
+        ]
+      },
+      {
+        "matcher": "Edit|Write|NotebookEdit",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "py \"$HOME/.claude/hooks/docs_guard.py\" record || python3 \"$HOME/.claude/hooks/docs_guard.py\" record || python \"$HOME/.claude/hooks/docs_guard.py\" record || true",
             "timeout": 15
           }
         ]
@@ -153,6 +173,15 @@
             "type": "command",
             "command": "py \"$HOME/.claude/hooks/notify.py\" || python3 \"$HOME/.claude/hooks/notify.py\" || python \"$HOME/.claude/hooks/notify.py\" || true",
             "timeout": 10
+          }
+        ]
+      },
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "py \"$HOME/.claude/hooks/docs_guard.py\" check || python3 \"$HOME/.claude/hooks/docs_guard.py\" check || python \"$HOME/.claude/hooks/docs_guard.py\" check || true",
+            "timeout": 15
           }
         ]
       }

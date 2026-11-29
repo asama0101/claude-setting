@@ -704,7 +704,7 @@ def test_settings_新しいhookが登録されている(settings):
 
 def test_settings_hookのコマンドはすべてpy_python3_pythonの順に試す形(settings):
     commands = all_hook_commands(settings)
-    assert len(commands) == 7  # git_flow の 4 件（readme_guard の 2 件を外した。SPEC A-6）+ notify の 3 件
+    assert len(commands) == 10  # git_flow の 4 件（readme_guard の 2 件を外した。SPEC A-6）+ notify の 3 件 + docs_guard の 3 件
     for c in commands:
         m = re.fullmatch(
             r'py (?P<a>"[^"]+"[^|]*?) \|\| python3 (?P=a) \|\| python (?P=a) \|\| true', c,
