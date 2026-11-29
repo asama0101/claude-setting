@@ -75,3 +75,4 @@
 | スキル・プラグインの作成・変更 | `plugin-rules.md` |
 | Git/GitHub の作業（ブランチ、PR、リリース、バージョン表記） | `git-flow.md` |
 | ファイルのパスを書く・渡す作業、Bash ツールの実行 | `environment.md` |
+| SPEC・ADR・実装計画を書く・更新する、実装を完了する（設計書・計画を作るスキルを使うときも） | `docs-rules.md` |
