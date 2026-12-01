@@ -4,6 +4,9 @@
     "CLAUDE_CODE_ENABLE_TODO_TOOLS": "1",
     "CLAUDE_CODE_USE_POWERSHELL_TOOL": "0"
   },
+  "attribution": {
+    "sessionUrl": false
+  },
   "permissions": {
     "allow": [
       "Bash(git status *)",
@@ -20,19 +23,6 @@
       "Bash(git add *)",
       "Bash(git switch *)",
       "Bash(git commit *)"
-    ],
-    "ask": [
-      "Bash(git reset --hard *)",
-      "Bash(git clean *)",
-      "Bash(git checkout -- *)",
-      "Bash(git restore *)",
-      "Bash(git checkout .)",
-      "Bash(rm -r *)",
-      "Bash(rm -rf *)",
-      "Bash(rm -fr *)",
-      "Bash(git switch --discard-changes *)",
-      "Bash(git switch -f *)",
-      "Bash(git switch --force *)"
     ],
     "deny": [
       "Read(**/.env)",
@@ -85,6 +75,19 @@
       "Read(**/*.jks)",
       "Read(**/*.keystore)",
       "Read(**/credentials*)"
+    ],
+    "ask": [
+      "Bash(git reset --hard *)",
+      "Bash(git clean *)",
+      "Bash(git checkout -- *)",
+      "Bash(git restore *)",
+      "Bash(git checkout .)",
+      "Bash(rm -r *)",
+      "Bash(rm -rf *)",
+      "Bash(rm -fr *)",
+      "Bash(git switch --discard-changes *)",
+      "Bash(git switch -f *)",
+      "Bash(git switch --force *)"
     ],
     "defaultMode": "auto",
     "disableBypassPermissionsMode": "disable"
@@ -205,18 +208,15 @@
     "claude-md-management@claude-plugins-official": true,
     "pr-review-toolkit@anthropic-plugin-directory": true
   },
-  "skipWorkflowUsageWarning": true,
   "language": "japanese",
   "effortLevel": "high",
   "tui": "fullscreen",
+  "skipWorkflowUsageWarning": true,
   "theme": "dark",
   "remoteControlAtStartup": false,
   "inputNeededNotifEnabled": true,
   "agentPushNotifEnabled": true,
   "skipAutoPermissionPrompt": true,
-  "attribution": {
-    "sessionUrl": false
-  },
   "autoMode": {
     "environment": [
       "### Org-wide",
