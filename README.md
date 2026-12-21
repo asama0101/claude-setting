@@ -6,7 +6,7 @@ Claude Code の個人設定（`$HOME\.claude`）を、フォルダのコピー�
 git clone https://github.com/asama0101/claude-setting.git
 ```
 
-取り込む前に、「導入方法」のバックアップ（手順 1）を必ず取る。手順 2 のコピーは、`$HOME\.claude` の同名の項目を上書きする。
+導入方法のコピー（手順 1）は、`$HOME\.claude` の同名の項目を上書きする。
 
 ## 機能
 
@@ -27,26 +27,13 @@ Windows 11、Claude Code（確認した版: 2.1.328）、Git for Windows（2.52.
 
 > **警告: 導入の前に**
 >
-> - **手順 2 は上書きする**: `$HOME\.claude` の同名の項目が消える。手順 1 のバックアップを取らないと戻せない。
-> - **自分の `settings.json` があるとき**: 手順 2 でコピーせず、必要な項目だけを手で取り込む。
+> - **手順 1 は上書きする**: `$HOME\.claude` の同名の項目が消え、戻せない。残したいものは、先に別の場所へ写す。
+> - **自分の `settings.json` があるとき**: 手順 1 でコピーせず、必要な項目だけを手で取り込む。
 > - **`global-CLAUDE.md` は作者個人のルール**: `CLAUDE.md` としてコピーすると、すべてのプロジェクトで動きが変わる。
 > - **`rules/` の 4 件は、すべてのプロジェクトの `README.md` と Python ファイルに効く**: 自分の規則と矛盾することがある。
 > - **`enabledPlugins` の 3 件（`frontend-design`・`superpowers`・`claude-md-management`）が有効になる**: プラグインは hook を持てるので、使わないものはコピー後に消す。
 
-### 1. バックアップを取る
-
-```powershell
-$bak = "$HOME\.claude-backup-$(Get-Date -Format yyyyMMdd-HHmmss)"
-New-Item -ItemType Directory -Force $bak | Out-Null
-foreach ($f in 'CLAUDE.md','settings.json','hooks','reference','rules','skills') {
-  if (Test-Path "$HOME\.claude\$f") { Copy-Item "$HOME\.claude\$f" $bak -Recurse }
-}
-Get-ChildItem $bak
-```
-
-`$HOME\.claude` にもともとあった項目が、`$bak` にすべてあることを確かめる。欠けているときは、手順 2 に進まない。
-
-### 2. コピーする
+### 1. コピーする
 
 clone したフォルダで実行する。
 
@@ -56,7 +43,7 @@ Copy-Item settings.json,hooks,reference,rules,skills "$HOME\.claude\" -Recurse -
 Copy-Item global-CLAUDE.md "$HOME\.claude\CLAUDE.md" -Force
 ```
 
-### 3. 導入を確かめる
+### 2. 導入を確かめる
 
 Claude Code を再起動してから実行する。`OK` と出れば、`settings.json` が読めている。動作の確認は、「使い方」で行う。
 
@@ -66,20 +53,7 @@ py -c "import json,os;json.load(open(os.path.expanduser('~/.claude/settings.json
 
 ### 更新
 
-`git pull` で最新にして、手順 1 と 2 をもう一度実行する。手順 2 は上書きコピーなので、新しい版で削除・改名されたファイルは、`$HOME\.claude` に残る。必要なら手で消す。
-
-### 元に戻す
-
-Claude Code を終了してから実行する。手順 1 の最初のバックアップの 6 項目に戻し、バックアップになかった項目は消す。導入後に足したファイルと、変えた `settings.json`・`CLAUDE.md` の内容も消えるので、残したいものは先に写す。バックアップがなければ、何も消さずに止まる。`$HOME\.claude\plugins\` のプラグインは戻らない。`/plugin` で個別に外す。
-
-```powershell
-$bak = (Get-ChildItem $HOME -Directory -Filter '.claude-backup-*' | Sort-Object Name | Select-Object -First 1).FullName
-if (-not $bak) { throw 'バックアップがありません。何も変更していません。' }
-foreach ($f in 'CLAUDE.md','settings.json','hooks','reference','rules','skills') {
-  if (Test-Path "$HOME\.claude\$f") { Remove-Item "$HOME\.claude\$f" -Recurse -Force }
-  if (Test-Path "$bak\$f") { Copy-Item "$bak\$f" "$HOME\.claude\" -Recurse }
-}
-```
+`git pull` で最新にして、手順 1 をもう一度実行する。手順 1 は上書きコピーなので、新しい版で削除・改名されたファイルは、`$HOME\.claude` に残る。必要なら手で消す。
 
 ## 使い方
 
@@ -124,7 +98,7 @@ foreach ($f in 'CLAUDE.md','settings.json','hooks','reference','rules','skills')
 | 症状 | 対処 |
 |---|---|
 | `main` で編集しても、ブランチの確認が出ない | hook が動いていない。`py --version` で Python を確かめる（「用語 'py' は…認識されません」なら、公式インストーラーで Python Launcher を入れる。hook は `py`・`python3`・`python` の順に試す）。コミットがないリポジトリでも、hook は働かない |
-| hook のスクリプトが見つからない | `Test-Path "$HOME\.claude\hooks\git_flow.py"` が `False` なら、手順 2 をやり直す。環境変数 `HOME` を変えていると、hook は `$HOME\.claude` を探せない |
+| hook のスクリプトが見つからない | `Test-Path "$HOME\.claude\hooks\git_flow.py"` が `False` なら、手順 1 をやり直す。環境変数 `HOME` を変えていると、hook は `$HOME\.claude` を探せない |
 
 Python が見つからないか、スクリプトが見つからないと、hook は何も出さずに終わり、ガードが無効になる。
 
