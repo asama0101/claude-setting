@@ -205,8 +205,7 @@
   "enabledPlugins": {
     "frontend-design@claude-plugins-official": true,
     "superpowers@claude-plugins-official": true,
-    "claude-md-management@claude-plugins-official": true,
-    "pr-review-toolkit@anthropic-plugin-directory": true
+    "claude-md-management@claude-plugins-official": true
   },
   "language": "japanese",
   "effortLevel": "high",

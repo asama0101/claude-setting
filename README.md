@@ -45,7 +45,7 @@ hook は、セッションの開始・ツールの実行・応答の終了で自
 - すでに自分の `settings.json` があるなら、手順 2 でコピーせず、必要な項目だけを手で取り込む。
 - `global-CLAUDE.md` は、作者個人の作業ルールである。`CLAUDE.md` としてコピーすると、すべてのプロジェクトで Claude Code の動きが変わる。
 - `rules/` の 4 件は、すべてのプロジェクトの `README.md` と Python ファイルに効く。自分の `rules/` に同種の規則があると、矛盾する。
-- `settings.json` の `enabledPlugins` は、公式ディレクトリのプラグイン 4 件（`frontend-design`・`superpowers`・`claude-md-management`・`pr-review-toolkit`）を有効にする。プラグインは hook を持てるので、使わないものは、コピー後に `enabledPlugins` から消す。
+- `settings.json` の `enabledPlugins` は、公式ディレクトリのプラグイン 3 件（`frontend-design`・`superpowers`・`claude-md-management`）を有効にする。プラグインは hook を持てるので、使わないものは、コピー後に `enabledPlugins` から消す。
 
 ### 手順
 
