@@ -86,7 +86,6 @@ allowed-tools: Bash(diff -rq *) Bash(ls *) Bash(git --version) Bash(py --version
 | superpowers | 設計・計画・テストの進め方のスキル集 | `/plugin install superpowers@claude-plugins-official` |
 | frontend-design | 見た目の良い画面を作る手助け | `/plugin install frontend-design@claude-plugins-official` |
 | claude-md-management | CLAUDE.md の点検と更新 | `/plugin install claude-md-management@claude-plugins-official` |
-| grill-me（mattpocock-skills に同梱） | 計画や設計を、質問で詰める | `/plugin install mattpocock-skills@claude-plugins-official` |
 
 - いずれも外部の提供物で、必須ではない。入れなくても、手順 4 までの設定は使える。
 - 入れる入力は、ユーザーが自分で打つ。Claude が代わりに実行しない。
