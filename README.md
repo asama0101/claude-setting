@@ -30,7 +30,7 @@ Claude Code の作業ルールと安全のための設定を、自分のパソ�
 
 > **警告:** 入れると、`~/.claude` の同名の設定が上書きされ、戻せない。残したい設定があれば、案内の途中で伝えるか、先に別の場所へ写す。
 
-外部のスキルやプラグインは、このリポジトリに含めていない。`/install` の最後に、入れ方を案内する（自分で選んで入れる）。
+外部のスキルやプラグインは、このリポジトリに含めていない。下の「おすすめの外部スキル・プラグイン」から、自分で選んで入れる。
 
 ## 使い方
 
@@ -39,6 +39,26 @@ Claude Code の作業ルールと安全のための設定を、自分のパソ�
 - 作業用のブランチを作らずに、ファイルを編集しようとすると、ブランチを切るかを聞かれる。
 - ファイルの削除など、戻せない操作の前に、確認が出る。
 - `gh pr merge`（PR のマージ）は、Claude には実行できない。自分で、PR の画面から行う。
+
+### おすすめの外部スキル・プラグイン
+
+どれも必須ではない。入れるときは、Claude Code の入力欄に、次の行を 1 行ずつ打つ。
+
+| 名前 | 入れる入力 |
+|---|---|
+| ponytail | `/plugin marketplace add DietrichGebert/ponytail` のあと、`/plugin install ponytail@ponytail` |
+| superpowers | `/plugin install superpowers@claude-plugins-official` |
+| frontend-design | `/plugin install frontend-design@claude-plugins-official` |
+| claude-md-management | `/plugin install claude-md-management@claude-plugins-official` |
+| grill-me | `/plugin install mattpocock-skills@claude-plugins-official`（ほかのスキルもまとめて入る） |
+
+| 名前 | 使うタイミング | 使い方 | 期待できる効果 |
+|---|---|---|---|
+| ponytail | コードを作る・直す・見直すとき | 「ponytail で直して」と頼む。見直しは `/ponytail:ponytail-review` | 作り込みすぎを減らし、変更を小さくする |
+| superpowers | 機能を作り始めるとき、不具合を直すとき | 「〜を作りたい」と頼むと、場面に合うスキルが選ばれる | 設計の確認、テスト、原因調査の手順を踏む |
+| frontend-design | 画面や Web ページを作るとき | 「〜の画面を作って」と頼む | ありきたりでない見た目になる |
+| claude-md-management | 作業の終わり、`CLAUDE.md` が古くなったとき | `/claude-md-management:revise-claude-md`。点検は「CLAUDE.md を点検して」 | 学んだことが残り、次の回の指示が正確になる |
+| grill-me | 作る前に、計画や設計を固めたいとき | `/mattpocock-skills:grill-me` のあと、質問に答える | 決め忘れや思い込みが、作る前に見つかる |
 
 ## 設定
 
