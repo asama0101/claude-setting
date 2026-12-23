@@ -202,12 +202,6 @@
       }
     ]
   },
-  "enabledPlugins": {
-    "frontend-design@claude-plugins-official": true,
-    "superpowers@claude-plugins-official": true,
-    "claude-md-management@claude-plugins-official": true,
-    "pr-review-toolkit@anthropic-plugin-directory": true
-  },
   "language": "japanese",
   "effortLevel": "high",
   "tui": "fullscreen",
