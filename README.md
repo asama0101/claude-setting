@@ -50,7 +50,6 @@ Claude Code の作業ルールと安全のための設定を、自分のパソ�
 | superpowers | `/plugin install superpowers@claude-plugins-official` |
 | frontend-design | `/plugin install frontend-design@claude-plugins-official` |
 | claude-md-management | `/plugin install claude-md-management@claude-plugins-official` |
-| grill-me | `/plugin install mattpocock-skills@claude-plugins-official`（ほかのスキルもまとめて入る） |
 
 | 名前 | 使うタイミング | 使い方 | 期待できる効果 |
 |---|---|---|---|
@@ -58,7 +57,6 @@ Claude Code の作業ルールと安全のための設定を、自分のパソ�
 | superpowers | 機能を作り始めるとき、不具合を直すとき | 「〜を作りたい」と頼むと、場面に合うスキルが選ばれる | 設計の確認、テスト、原因調査の手順を踏む |
 | frontend-design | 画面や Web ページを作るとき | 「〜の画面を作って」と頼む | ありきたりでない見た目になる |
 | claude-md-management | 作業の終わり、`CLAUDE.md` が古くなったとき | `/claude-md-management:revise-claude-md`。点検は「CLAUDE.md を点検して」 | 学んだことが残り、次の回の指示が正確になる |
-| grill-me | 作る前に、計画や設計を固めたいとき | `/mattpocock-skills:grill-me` のあと、質問に答える | 決め忘れや思い込みが、作る前に見つかる |
 
 ## 設定
 
