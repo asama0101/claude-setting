@@ -53,6 +53,11 @@ allowed-tools: Bash(diff -rq *) Bash(ls *) Bash(git --version) Bash(py --version
 1. 入れ先に同名のものがあるかを、`ls` で確かめる。
 2. あるものは、違いを読むだけで調べる（`diff -rq hooks ~/.claude/hooks` のように。`global-CLAUDE.md` は `diff -q global-CLAUDE.md ~/.claude/CLAUDE.md`）。
 3. 「新しく入る」「上書きされる（違いあり）」「同じ（変わらない）」の 3 つに分けて、表で見せる。
+4. `settings.json` は `diff` で比べず、次のコマンドで判定する（読むだけ。`py` がなければ `python3`、`python`）。`enabledPlugins`（使うプラグイン）と `extraKnownMarketplaces`（プラグインの入手先）は、パソコンごとに違う設定なので、比べる対象から外し、入っている値を残すと伝える。エラーが出たら、入れ先の `settings.json` が読めないので、何もコピーせず、直し方を伝えて止まる。
+
+   ```bash
+   py -c "import json,os;p=os.path.expanduser('~/.claude/settings.json');k=('enabledPlugins','extraKnownMarketplaces');r=lambda f:{x:v for x,v in json.load(open(f,encoding='utf-8-sig')).items() if x not in k};print('新規' if not os.path.exists(p) else '同じ' if r(p)==r('settings.json') else '違いあり')"
+   ```
 
 ### 手順 3: ユーザーに確認する
 
@@ -69,9 +74,14 @@ allowed-tools: Bash(diff -rq *) Bash(ls *) Bash(git --version) Bash(py --version
 
 目的: 選ばれたものだけを入れて、入ったことを確かめる。
 
-1. 選ばれたものだけを、Bash の `cp` でコピーする。`global-CLAUDE.md` は、入れ先の名前を `CLAUDE.md` にする。入れ先のフォルダがなければ作る。
-2. `diff -rq` で、コピー元と入れ先が同じになったかを確かめる。
-3. `settings.json` を入れたときは、JSON として読めるかを確かめる（`py -c "import json,os;json.load(open(os.path.expanduser('~/.claude/settings.json'),encoding='utf-8'));print('OK')"`）。
+1. 選ばれたもののうち `settings.json` 以外を、Bash の `cp` でコピーする。`global-CLAUDE.md` は、入れ先の名前を `CLAUDE.md` にする。入れ先のフォルダがなければ作る。
+2. 1 でコピーしたものが同じになったかを、`diff -rq` で確かめる。
+3. 「すべて入れる」を選んだとき（違いがなく「はい」と答えたときを含む）だけ、`settings.json` を次のコマンドで書き込む。`cp` は使わない。「`settings.json` 以外を入れる」のときは、実行しない。2 項目は入れ先の値を残し、ほかはこのリポジトリの値になる。`OK` が出なければ、何が起きたかを伝えて止まる。
+
+   ```bash
+   py -c "import json,os;p=os.path.expanduser('~/.claude/settings.json');n=json.load(open('settings.json',encoding='utf-8'));o=json.load(open(p,encoding='utf-8-sig')) if os.path.exists(p) else {};n.update({k:o[k] for k in ('enabledPlugins','extraKnownMarketplaces') if k in o});b=(json.dumps(n,ensure_ascii=False,indent=2)+chr(10)).encode();os.makedirs(os.path.dirname(p),exist_ok=True);open(p+'.tmp','wb').write(b);os.replace(p+'.tmp',p);print('OK')"
+   ```
+
 4. 結果を、1 行ずつ伝える。最後に、「Claude Code を開き直すと、設定が効きます」と伝える。
 
 ### 手順 5: 外部のスキル・プラグインを案内する
