@@ -42,21 +42,43 @@ Claude Code の作業ルールと安全のための設定を、自分のパソ�
 
 ### おすすめの外部スキル・プラグイン
 
-どれも必須ではない。入れるときは、Claude Code の入力欄に、次の行を 1 行ずつ打つ。
+どれも必須ではない。当てはまる場面のものだけを選び、入れる入力を Claude Code の入力欄に 1 行ずつ打つ。
 
-| 名前 | 入れる入力 |
-|---|---|
-| ponytail | `/plugin marketplace add DietrichGebert/ponytail` のあと、`/plugin install ponytail@ponytail` |
-| superpowers | `/plugin install superpowers@claude-plugins-official` |
-| frontend-design | `/plugin install frontend-design@claude-plugins-official` |
-| claude-md-management | `/plugin install claude-md-management@claude-plugins-official` |
+#### 機能を作る・不具合を直す: superpowers
 
-| 名前 | 使うタイミング | 使い方 | 期待できる効果 |
-|---|---|---|---|
-| ponytail | コードを作る・直す・見直すとき | 「ponytail で直して」と頼む。見直しは `/ponytail:ponytail-review` | 作り込みすぎを減らし、変更を小さくする |
-| superpowers | 機能を作り始めるとき、不具合を直すとき | 「〜を作りたい」と頼むと、場面に合うスキルが選ばれる | 設計の確認、テスト、原因調査の手順を踏む |
-| frontend-design | 画面や Web ページを作るとき | 「〜の画面を作って」と頼む | ありきたりでない見た目になる |
-| claude-md-management | 作業の終わり、`CLAUDE.md` が古くなったとき | `/claude-md-management:revise-claude-md`。点検は「CLAUDE.md を点検して」 | 学んだことが残り、次の回の指示が正確になる |
+```
+/plugin install superpowers@claude-plugins-official
+```
+
+「〜を作りたい」と頼むと、場面に合うスキルが選ばれる。設計の確認、テスト、原因調査の手順を踏む。
+
+#### コードを小さく保つ: ponytail
+
+```
+/plugin marketplace add DietrichGebert/ponytail
+```
+
+```
+/plugin install ponytail@ponytail
+```
+
+「ponytail で直して」と頼む。見直しは `/ponytail:ponytail-review`。作り込みすぎを減らし、変更を小さくする。
+
+#### 画面や Web ページを作る: frontend-design
+
+```
+/plugin install frontend-design@claude-plugins-official
+```
+
+「〜の画面を作って」と頼む。ありきたりでない見た目になる。
+
+#### Claude への指示を育てる: claude-md-management
+
+```
+/plugin install claude-md-management@claude-plugins-official
+```
+
+作業の終わりに `/claude-md-management:revise-claude-md`、`CLAUDE.md` が古くなったら「CLAUDE.md を点検して」と頼む。学んだことが残り、次の回の指示が正確になる。
 
 ## 設定
 
