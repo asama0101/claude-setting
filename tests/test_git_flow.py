@@ -771,7 +771,7 @@ def test_settings_permissions_askの件数がreadmeと一致する(settings):
     assert "Bash(gh pr create *)" not in ask  # クローズで元に戻せる
     assert len(ask) == 11
     readme = (ROOT / "README.md").read_text(encoding="utf-8")
-    assert "| `permissions.ask` | 11 件 |" in readme
+    assert "| `permissions.ask` | 確認を出すコマンド（11 件） |" in readme
 
 
 def test_uncommitted_warnは削除され参照が残っていない():
