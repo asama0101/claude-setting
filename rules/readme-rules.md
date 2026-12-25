@@ -5,7 +5,7 @@ paths:
 
 # README の書き方の規則
 
-README.md を書く、または変更するときに従う規則。GitHub の慣習（Make a README）に従い、慣習から外れる点だけを書く。実際の README（grill-spec・html-report・pptx-maker・project-lens・vault-inbox）で共通していた形を、規則にしてある。
+README.md を書く、または変更するときに従う規則。GitHub の慣習（Make a README）に従い、慣習から外れる点だけを書く。実際の README（html-report・pptx-maker・project-lens・vault-inbox）で共通していた形を、規則にしてある。
 
 - 既存の README には、新規と変更した節から適用する。利用者が刷新を頼んだときだけ、全体を書き直す。
 - 文章の書き方は `reference\writing.md` に従う（§1 の書き分けの表と§2 の 6 段階は、README に適用しない）。図の作り方は、`reference\writing.md` の「図の作り方」に従う。
@@ -36,7 +36,7 @@ README.md を書く、または変更するときに従う規則。GitHub の慣
 - 「前提条件」の章は置かない。前提は、導入方法の冒頭に書く。
 - 上の章に収まらない項目（更新、アンインストール、オフラインや clone での導入、環境の点検）は、導入方法の小見出し（###）に置く。
 - 目次は書かない。GitHub が見出しから自動で出す。
-- リポジトリの `tests/` や `CLAUDE.md` が章の順番を検査していることがある（grill-spec）。章を足す・並べ替えるときは、同じ作業で、テストと `CLAUDE.md` を直す。
+- リポジトリの `tests/` や `CLAUDE.md` が章の順番を検査していることがある。章を足す・並べ替えるときは、同じ作業で、テストと `CLAUDE.md` を直す。
 - 文体（常体・敬体）は、既存の README に合わせる。新規は常体にする。
 
 ## 3. 章ごとの書き方

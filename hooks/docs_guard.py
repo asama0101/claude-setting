@@ -30,7 +30,7 @@ STATE_TTL_SEC = 7 * 24 * 3600
 KINDS = ("spec", "adr", "plans")
 NOT_DOCS = {"readme.md", "template.md"}  # 索引・雛形は、文書として数えない
 # スキルが既定で文書を置く場所。docs/spec/ などへ移してから commit させる
-STRAY_DIRS = ("docs/superpowers", "docs/grill-spec")
+STRAY_DIRS = ("docs/superpowers",)
 GIT_OPTS_WITH_ARG = {"-C", "-c", "--git-dir", "--work-tree", "--namespace", "--exec-path"}
 GH_OPTS_WITH_ARG = {"-R", "--repo", "--hostname"}
 STATE_RE = r"^\**状態\**[ \t]*[:：][ \t]*"  # 「状態: 完了」「状態：完了」「**状態**: 完了」
@@ -103,7 +103,7 @@ def check_path(rel):
     head = [p.lower() for p in parts[:2]]  # Windows は大文字小文字を区別しない
     checked = name.lower().endswith(".md") and name.lower() not in NOT_DOCS
     why = None
-    if head in (["docs", "superpowers"], ["docs", "grill-spec"]):
+    if head == ["docs", "superpowers"]:
         why = "スキルの既定の置き場は使いません。"
     elif head == ["docs", "adr"] and len(parts) == 3 and checked and not re.fullmatch(r"\d{4}-.+\.md", name):
         why = "ADR のファイル名は NNNN-題.md（連番）にします。"
