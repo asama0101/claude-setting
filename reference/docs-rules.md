@@ -70,10 +70,9 @@ ADR と実装計画のファイルの先頭に、`状態:` で始まる1行を�
 |---|---|---|
 | superpowers の brainstorming（設計書） | `docs/superpowers/specs/` | `docs/spec/<機能>.md`（既存の SPEC があれば、そこに統合する） |
 | superpowers の writing-plans（実装計画） | `docs/superpowers/plans/` | `docs/plans/<題>.md` |
-| grill-spec（SPEC） | `docs/grill-spec/specs/` | `docs/spec/<機能>.md` |
 
-- 書く前に、移し先のパスを指定して作る。Edit・Write の書き込みは、Hook が `docs/superpowers/`・`docs/grill-spec/` なら拒否する。
-- grill-spec のようにスクリプトが書く文書は、Hook が書き込み時には止められない。commit・PR 作成のときに、残っていれば拒否する。移してから commit する。
+- 書く前に、移し先のパスを指定して作る。Edit・Write の書き込みは、Hook が `docs/superpowers/` なら拒否する。
+- スクリプト（Bash 経由）で書く文書は、Hook が書き込み時には止められない。commit・PR 作成のときに、残っていれば拒否する。移してから commit する。
 
 ## 完了条件
 
@@ -88,13 +87,13 @@ ADR と実装計画のファイルの先頭に、`状態:` で始まる1行を�
 
 | 段 | 発火点 | 検査 | 強さ |
 |---|---|---|---|
-| A. 置き場 | Edit・Write | `docs/superpowers/`・`docs/grill-spec/` への書き込み、`docs/adr/` の `NNNN-題.md` 以外の名前、`docs/spec/` の日付つきの名前 | 拒否 |
+| A. 置き場 | Edit・Write | `docs/superpowers/` への書き込み、`docs/adr/` の `NNNN-題.md` 以外の名前、`docs/spec/` の日付つきの名前 | 拒否 |
 | B. 台帳 | `git commit`・`gh pr create` | 台帳にない文書、`plans/` に残った完了済みの計画、置換先のない「置換済み」の ADR、スキルの既定の置き場に残った文書 | 拒否 |
 | C. SPEC 更新 | 応答の終了 | ソースを編集したのに `docs/spec/` を編集していない | 1回だけ促す |
 
 - B の台帳検査と C は、`docs/spec/`・`docs/adr/`・`docs/plans/` のどれかがあるプロジェクトでだけ動く。B の「スキルの既定の置き場に残った文書」だけは、常に検査する。
 - A は、まだない文書の新規作成だけを拒否する。すでにあるファイルの編集は止めない。ADR の `README.md`・`template.md`・`.md` 以外のファイルは、名前の規則の対象外で、台帳にも載せなくてよい。
-- B は、commit・PR 作成の対象を、セッションを開始したフォルダのリポジトリ（`git rev-parse --show-toplevel`）で決める。commit 済みの `docs/superpowers/`・`docs/grill-spec/` の文書は、この規則より前のものとして除く。
+- B は、commit・PR 作成の対象を、セッションを開始したフォルダのリポジトリ（`git rev-parse --show-toplevel`）で決める。commit 済みの `docs/superpowers/` の文書は、この規則より前のものとして除く。
 - B が読む `状態:` の書式は、行頭の `状態: 完了`・`状態: 置換済み（0002-題.md）`。全角コロン（`状態：`）と `**状態**:` も読む。
 - C は、SPEC を編集したセッションを、編集の前後を問わず反映済みとみなす。
 - Hook は、`cd other && git commit` のように、セッションのフォルダの外で commit する操作を検査できない。誤操作を防ぐ層で、回避を完全には防げない。

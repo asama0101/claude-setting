@@ -167,12 +167,11 @@ def test_置換済みADRの参照先が実在すれば通す(run, proj):
 
 
 @pytest.mark.parametrize("rel", [
-    "docs/grill-spec/specs/2026-01-01-login-design.md",
     "docs/superpowers/specs/2026-01-01-login-design.md",
     "docs/superpowers/plans/2026-01-01-login.md",
 ])
 def test_スキルが既定の置き場に作った文書が残っているとcommitを拒否する(run, proj, rel):
-    # grill-spec はスクリプト（Bash 経由）で書くため、書き込みの検査（A）を通り抜ける
+    # スクリプト（Bash 経由）で書いた文書は、書き込みの検査（A）を通り抜ける
     write(proj, rel)
     reason = denied(run("pre-tool", bash(proj, "git commit -m x")))
     assert reason and rel in reason and "docs/spec/" in reason
