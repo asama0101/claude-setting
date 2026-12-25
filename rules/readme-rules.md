@@ -8,7 +8,7 @@ paths:
 README.md を書く、または変更するときに従う規則。GitHub の慣習（Make a README）に従い、慣習から外れる点だけを書く。実際の README（html-report・pptx-maker・project-lens・vault-inbox）で共通していた形を、規則にしてある。
 
 - 既存の README には、新規と変更した節から適用する。利用者が刷新を頼んだときだけ、全体を書き直す。
-- 文章の書き方は `reference\writing.md` に従う（§1 の書き分けの表と§2 の 6 段階は、README に適用しない）。図の作り方は、`reference\writing.md` の「図の作り方」に従う。
+- 文章の書き方は `reference\writing.md` に従う。
 
 ## 1. 読者と範囲
 
