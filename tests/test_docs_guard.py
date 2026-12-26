@@ -322,7 +322,16 @@ def test_壊れた入力でも終了コード0で何も出さない(env):
 
 HEAD = "| タスク | 担当 | 先に必要なタスク | 完了条件 | 不合格のとき |\n|---|---|---|---|---|\n"
 TITLE = "# p Implementation Plan\n"
-GRAPH = TITLE + "\n## グラフ\n\n" + HEAD
+def table(*rows):
+    """(番号, 先に必要なタスク) の組から、グラフの表を作る。"""
+    return HEAD + "".join(f"| {n}. 作業 | 実装役 | {need} | テストが通る | {n} に戻す |\n" for n, need in rows)
+
+
+def tasks(*numbers):
+    return "".join(f"\n### Task {n}: 作業\n" for n in numbers)
+
+
+GRAPH = TITLE + "\n## グラフ\n\n" + table((1, "なし")) + tasks(1)
 
 
 def plan(proj, content, rel="docs/plans/p.md", tool="Write"):
@@ -336,7 +345,9 @@ def plan(proj, content, rel="docs/plans/p.md", tool="Write"):
     "\ufeff" + GRAPH.replace("\n", "\r\n"),
     TITLE + "\nグラフ: 不要（タスクが1つ）\n",
     TITLE + "\nグラフ：不要(one task)\n",
-    TITLE + "\n```x``` を使う\n\n## グラフ\n\n" + HEAD,
+    TITLE + "\n```x``` を使う\n\n## グラフ\n\n" + table((1, "なし")) + tasks(1),
+    TITLE + "\n## グラフ\n\n" + table((1, "なし"), (2, "1"), (3, "1"), (4, "2、3")) + tasks(1, 2, 3, 4),
+    TITLE + "\n## グラフ\n\n" + table((1, "なし"), (2, "なし"), (3, "1, 2")) + tasks(1, 2, 3),
 ])
 def test_グラフか理由つきの不要がある計画は通す(run, proj, content):
     assert run("pre-tool", plan(proj, content)).out == ""
@@ -385,3 +396,18 @@ def test_既存の計画の上書きはグラフを検査しない(run, proj):
     assert run("pre-tool", plan(proj, TITLE)).out == ""
 
 
+@pytest.mark.parametrize(("rows", "numbers", "word"), [
+    ([], [1], "行がありません"),
+    ([(1, "なし")], [1, 2], "### Task"),
+    ([(1, "なし"), (2, "1")], [1], "### Task"),
+    ([(1, "なし"), (1, "なし")], [1], "重複"),
+    ([(1, "なし"), (2, "3")], [1, 2], "存在しません"),
+    ([(1, "1")], [1], "循環"),
+    ([(1, "3"), (2, "1"), (3, "2")], [1, 2, 3], "循環"),
+    ([(1, "調査のあと")], [1], "先に必要なタスク"),
+    ([("A", "なし")], [1], "番号"),
+])
+def test_表の中身がおかしい計画の新規作成は拒否する(run, proj, rows, numbers, word):
+    content = TITLE + "\n## グラフ\n\n" + table(*rows) + tasks(*numbers)
+    reason = denied(run("pre-tool", plan(proj, content)))
+    assert reason and word in reason and "reference/graph-rules.md" in reason
