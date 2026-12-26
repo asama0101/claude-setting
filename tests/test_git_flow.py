@@ -704,7 +704,7 @@ def test_settings_新しいhookが登録されている(settings):
 
 def test_settings_hookのコマンドはすべてpy_python3_pythonの順に試す形(settings):
     commands = all_hook_commands(settings)
-    assert len(commands) == 10  # git_flow の 4 件（readme_guard の 2 件を外した。SPEC A-6）+ notify の 3 件 + docs_guard の 3 件
+    assert len(commands) == 11  # git_flow の 4 件（readme_guard の 2 件を外した。SPEC A-6）+ notify の 3 件 + docs_guard の 3 件 + delete_guard の 1 件
     for c in commands:
         m = re.fullmatch(
             r'py (?P<a>"[^"]+"[^|]*?) \|\| python3 (?P=a) \|\| python (?P=a) \|\| true', c,
@@ -769,9 +769,9 @@ def test_settings_permissions_askの件数がreadmeと一致する(settings):
     ask = settings["permissions"]["ask"]
     assert "Bash(git commit *)" not in ask  # ローカルで元に戻せる。main での commit は Hook が拒否する
     assert "Bash(gh pr create *)" not in ask  # クローズで元に戻せる
-    assert len(ask) == 11
+    assert len(ask) == 8
     readme = (ROOT / "README.md").read_text(encoding="utf-8")
-    assert "| `permissions.ask` | 確認を出すコマンド（11 件） |" in readme
+    assert "| `permissions.ask` | 確認を出すコマンド（8 件） |" in readme
 
 
 def test_uncommitted_warnは削除され参照が残っていない():
