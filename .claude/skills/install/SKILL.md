@@ -53,10 +53,10 @@ allowed-tools: Bash(diff -rq *) Bash(ls *) Bash(git --version) Bash(py --version
 1. 入れ先に同名のものがあるかを、`ls` で確かめる。
 2. あるものは、違いを読むだけで調べる（`diff -rq hooks ~/.claude/hooks` のように。`global-CLAUDE.md` は `diff -q global-CLAUDE.md ~/.claude/CLAUDE.md`）。
 3. 「新しく入る」「上書きされる（違いあり）」「同じ（変わらない）」の 3 つに分けて、表で見せる。
-4. `settings.json` は `diff` で比べず、次のコマンドで判定する（読むだけ。`py` がなければ `python3`、`python`）。`enabledPlugins`（使うプラグイン）と `extraKnownMarketplaces`（プラグインの入手先）は、パソコンごとに違う設定なので、比べる対象から外し、入っている値を残すと伝える。モデル・本体の自動更新・権限モードの設定（`model`・`autoUpdatesChannel`・`DISABLE_AUTOUPDATER`・`defaultMode`）も、手順 3 で選ぶので、比べる対象から外す。エラーが出たら、入れ先の `settings.json` が読めないので、何もコピーせず、直し方を伝えて止まる。
+4. `settings.json` は `diff` で比べず、次のコマンドで判定する（読むだけ。`py` がなければ `python3`、`python`）。`enabledPlugins`（使うプラグイン）と `extraKnownMarketplaces`（プラグインの入手先）は、パソコンごとに違う設定なので、比べる対象から外し、入っている値を残すと伝える。モデル・本体の自動更新・権限モード・スマホ連携の設定（`model`・`autoUpdatesChannel`・`DISABLE_AUTOUPDATER`・`defaultMode`・`remoteControlAtStartup`・`inputNeededNotifEnabled`・`agentPushNotifEnabled`）も、手順 3 で選ぶので、比べる対象から外す。エラーが出たら、入れ先の `settings.json` が読めないので、何もコピーせず、直し方を伝えて止まる。
 
    ```bash
-   py -c "import json,os;p=os.path.expanduser('~/.claude/settings.json');k=('enabledPlugins','extraKnownMarketplaces','model','autoUpdatesChannel');l=lambda f:json.load(open(f,encoding='utf-8-sig'));c=lambda d:(d.get('env',{}).pop('DISABLE_AUTOUPDATER',None),d.get('permissions',{}).pop('defaultMode',None),{x:v for x,v in d.items() if x not in k})[2];r=lambda f:c(l(f));print('新規' if not os.path.exists(p) else '同じ' if r(p)==r('settings.json') else '違いあり')"
+   py -c "import json,os;p=os.path.expanduser('~/.claude/settings.json');k=('enabledPlugins','extraKnownMarketplaces','model','autoUpdatesChannel','remoteControlAtStartup','inputNeededNotifEnabled','agentPushNotifEnabled');l=lambda f:json.load(open(f,encoding='utf-8-sig'));c=lambda d:(d.get('env',{}).pop('DISABLE_AUTOUPDATER',None),d.get('permissions',{}).pop('defaultMode',None),{x:v for x,v in d.items() if x not in k})[2];r=lambda f:c(l(f));print('新規' if not os.path.exists(p) else '同じ' if r(p)==r('settings.json') else '違いあり')"
    ```
 
 ### 手順 3: ユーザーに確認する
@@ -69,13 +69,14 @@ allowed-tools: Bash(diff -rq *) Bash(ls *) Bash(git --version) Bash(py --version
   - 「やめる」: 何も変えずに終える。
 - 上書きは戻せない。先に別の場所へ写したいものがあれば、ここで伝えてもらう。
 - すべてが「新しく入る」か「同じ」なら、確認は 1 回（「入れますか」）にする。
-- `settings.json` を書き込むことになったら、続けて次の 3 問を AskUserQuestion で聞く。答えは手順 4 のコマンドに渡し、選んだ値で上書きする。「今のまま」は、入れ先に `settings.json` がなければ、このリポジトリの値になる。
+- `settings.json` を書き込むことになったら、続けて次の 4 問を AskUserQuestion で聞く。答えは手順 4 のコマンドに渡し、選んだ値で上書きする。「今のまま」は、入れ先に `settings.json` がなければ、このリポジトリの値になる。
 
   | 質問 | 選択肢（渡す値） |
   |---|---|
   | 既定のモデル | 今のまま（推奨）（`keep`）／指定しない（`none`）／sonnet（`sonnet`）／opus（`opus`） |
   | Claude Code 本体の自動更新 | 今のまま（推奨）（`keep`）／最新版（`latest`）／安定版（`stable`。今より古い版に戻ることがある）／自動更新しない（`off`） |
   | 権限モード（起動時） | 今のまま（推奨）（`keep`）／自動（`auto`）／毎回確認（`default`）／編集は確認なし（`acceptEdits`） |
+  | スマホ連携 | 今のまま（推奨）（`keep`）／無効（`off`）／リモート操作だけ（`remote`。全セッションで、スマホやブラウザから操作できるようになる）／リモート操作とスマホ通知（`push`。確認待ちのときと、Claude が必要と判断したときに通知する） |
 
 ### 手順 4: コピーして確かめる
 
@@ -83,12 +84,12 @@ allowed-tools: Bash(diff -rq *) Bash(ls *) Bash(git --version) Bash(py --version
 
 1. 選ばれたもののうち `settings.json` 以外を、Bash の `cp` でコピーする。`global-CLAUDE.md` は、入れ先の名前を `CLAUDE.md` にする。入れ先のフォルダがなければ作る。
 2. 1 でコピーしたものが同じになったかを、`diff -rq` で確かめる。
-3. 「すべて入れる」を選んだとき（違いがなく「はい」と答えたときを含む）だけ、`settings.json` を次のコマンドで書き込む。`cp` は使わない。「`settings.json` 以外を入れる」のときは、実行しない。`enabledPlugins` と `extraKnownMarketplaces` は入れ先の値を残し、モデル・自動更新・権限モードは手順 3 の答えに従い、ほかはこのリポジトリの値になる。末尾の 3 つの `keep` は、順に、モデル・自動更新・権限モードの答えに置き換える。`OK` が出なければ、何が起きたかを伝えて止まる。
+3. 「すべて入れる」を選んだとき（違いがなく「はい」と答えたときを含む）だけ、`settings.json` を次のコマンドで書き込む。`cp` は使わない。「`settings.json` 以外を入れる」のときは、実行しない。`enabledPlugins` と `extraKnownMarketplaces` は入れ先の値を残し、モデル・自動更新・権限モード・スマホ連携は手順 3 の答えに従い、ほかはこのリポジトリの値になる。末尾の 4 つの `keep` は、順に、モデル・自動更新・権限モード・スマホ連携の答えに置き換える。`OK` が出なければ、何が起きたかを伝えて止まる。
 
    ```bash
    py -c "
    import json,os,sys
-   m,u,md=sys.argv[1:]
+   m,u,md,ph=sys.argv[1:]
    p=os.path.expanduser('~/.claude/settings.json')
    n=json.load(open('settings.json',encoding='utf-8'))
    o=json.load(open(p,encoding='utf-8-sig')) if os.path.exists(p) else {}
@@ -107,15 +108,18 @@ allowed-tools: Bash(diff -rq *) Bash(ls *) Bash(git --version) Bash(py --version
    if u in ('latest','stable'): n['autoUpdatesChannel']=u
    if u=='off': e[d]='1'; n.pop('autoUpdatesChannel',None)
    if md!='keep': pm['defaultMode']=md
+   for k,on in zip(('remoteControlAtStartup','inputNeededNotifEnabled','agentPushNotifEnabled'),(('remote','push'),('push',),('push',))):
+       if ph!='keep': n[k]=ph in on
+       elif o: keep(n,o,k)
    b=(json.dumps(n,ensure_ascii=False,indent=2)+chr(10)).encode()
    os.makedirs(os.path.dirname(p),exist_ok=True)
    open(p+'.tmp','wb').write(b)
    os.replace(p+'.tmp',p)
    print('OK')
-   " keep keep keep
+   " keep keep keep keep
    ```
 
-4. 結果を、1 行ずつ伝える。最後に、「Claude Code を開き直すと、設定が効きます」と伝える。
+4. 結果を、1 行ずつ伝える。最後に、「Claude Code を開き直すと、設定が効きます」と伝える。スマホ連携で `push` を選んだときは、「スマホに Claude アプリを入れ、同じアカウントでログインし、通知を許可してください。通知は、リモート操作がつながっている間だけ届きます」とも伝える。
 
 ### 手順 5: 外部のスキル・プラグインを案内する
 

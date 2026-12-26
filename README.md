@@ -26,7 +26,7 @@ Claude Code の作業ルールと安全のための設定を、自分のパソ�
    /install
    ```
 
-あとは、Claude の案内に従う。途中で、既定のモデル・Claude Code 本体の自動更新・権限モードを聞かれ、選んだ値で上書きする。入れる前に、上書きされるものを見せ、「はい」と答えるまで何も変えない。終わったら、Claude Code を開き直す。
+あとは、Claude の案内に従う。途中で、既定のモデル・Claude Code 本体の自動更新・権限モード・スマホ連携を聞かれ、選んだ値で上書きする。入れる前に、上書きされるものを見せ、「はい」と答えるまで何も変えない。終わったら、Claude Code を開き直す。
 
 > **警告:** 入れると、`~/.claude` の同名の設定が上書きされ、戻せない。残したい設定があれば、案内の途中で伝えるか、先に別の場所へ写す。使うプラグインの一覧と入手先（`enabledPlugins`・`extraKnownMarketplaces`）は、そのまま残る。
 
@@ -94,6 +94,8 @@ Claude Code の作業ルールと安全のための設定を、自分のパソ�
 | `language`・`theme` | 応答の言語（日本語）、配色 |
 | `autoUpdatesChannel` | Claude Code 本体の更新（安定版） |
 | `permissions.defaultMode` | 起動時の権限モード（`auto`） |
+| `remoteControlAtStartup` | 全セッションで、スマホやブラウザからのリモート操作につなぐ（無効） |
+| `inputNeededNotifEnabled`・`agentPushNotifEnabled` | スマホへの通知。確認待ちのとき・Claude が必要と判断したとき（どちらも無効）。リモート操作の接続中だけ届く |
 
 ## 困ったとき
 
