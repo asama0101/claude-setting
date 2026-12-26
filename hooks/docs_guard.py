@@ -2,7 +2,7 @@
 
 使い方（settings.json の hooks から呼ぶ。入力は stdin の JSON）:
   docs_guard.py pre-tool  PreToolUse（Edit|Write|NotebookEdit|Bash）用。
-                          A: 置き場の規則に反する新規の書き込みを拒否する
+                          A: 置き場の規則に反する新規の書き込みと、グラフのない実装計画の新規作成を拒否する
                           B: git commit・gh pr create の前に、台帳の整合を検査し、違反があれば拒否する
   docs_guard.py record    PostToolUse（Edit|Write|NotebookEdit）用。編集したソースをセッションごとに記録する
   docs_guard.py check     Stop 用。ソースだけ編集して docs/spec/ を編集していなければ、1回だけ block する
@@ -37,6 +37,12 @@ STATE_RE = r"^\**状態\**[ \t]*[:：][ \t]*"  # 「状態: 完了」「状態�
 LAYOUT = "docs/spec/<機能>.md（SPEC）、docs/adr/NNNN-題.md（ADR）、docs/plans/<題>.md（実装計画）"
 
 DENY_PATH = "{rel} には新しく作れません。{why}置き場は {layout} です。詳細は reference/docs-rules.md。"
+DENY_GRAPH = (
+    "{rel} の実装計画にグラフがありません。「## グラフ」の節に、"
+    "列が タスク・担当・先に必要なタスク・完了条件・不合格のとき の表を書いてください。"
+    "グラフが要らない計画は「グラフ: 不要（理由）」の行を書きます。詳細は reference/graph-rules.md。"
+)
+GRAPH_COLUMNS = {"タスク", "担当", "先に必要なタスク", "完了条件", "不合格のとき"}
 DENY_LEDGER = "SPEC・ADR・実装計画の整合を直してから、もう一度実行してください（reference/docs-rules.md）。\n{items}"
 REASON_C = (
     "ソース／設定ファイルを編集しましたが、docs/spec/ の SPEC を編集していません。"
@@ -110,6 +116,34 @@ def check_path(rel):
     elif head == ["docs", "spec"] and len(parts) == 3 and checked and re.match(r"\d{4}-\d{2}-\d{2}", name):
         why = "SPEC のファイル名に日付は付けません（機能ごとに1ファイル）。"
     return DENY_PATH.format(rel=rel, why=why, layout=LAYOUT) if why else None
+
+
+def check_graph(rel, content):
+    """A: docs/plans/ の直下の実装計画に、グラフも理由つきの不要もなければ、拒否の理由を返す。
+
+    実装計画とみなすのは、コードブロックの外に「### Task 番号」の見出しか、
+    「Implementation Plan」を含む「# 」の題がある本文だけ（まとめ・引き継ぎメモは通す）。
+    """
+    parts = rel.lower().split("/")
+    if parts[:-1] != ["docs", "plans"] or not parts[-1].endswith(".md") or parts[-1] in NOT_DOCS:
+        return None
+    fence, in_graph, is_plan = "", False, False
+    for line in content.lstrip("\ufeff").splitlines():
+        line = line.strip()
+        mark = re.match(r"`{3,}(?=[^`]*$)|~{3,}", line)  # ``` の行は、後ろに ` がなければ開き
+        if fence:  # コードブロックの中は読まない。同じ記号で、開きと同じ長さ以上の行が閉じ
+            if mark and mark[0].startswith(fence) and line == mark[0]:
+                fence = ""
+        elif mark:
+            fence = mark[0]
+        elif re.match(r"### Task \d", line) or (line.startswith("# ") and "Implementation Plan" in line):
+            is_plan = True
+        elif line.startswith("## "):
+            in_graph = line == "## グラフ"
+        elif ((in_graph and line.startswith("|") and GRAPH_COLUMNS <= {c.strip() for c in line.split("|")})
+                or re.fullmatch(r"グラフ[ \t]*[:：][ \t]*不要[ \t]*[（(]\s*[^\s）)].*[）)]", line)):
+            return None
+    return DENY_GRAPH.format(rel=rel) if is_plan else None
 
 
 def read(path):
@@ -199,6 +233,9 @@ def pre_tool(data):
         return
     rel = rel_path(data, path)
     reason = check_path(rel) if rel else None
+    content = tool_input.get("content")
+    if rel and not reason and data.get("tool_name") == "Write" and isinstance(content, str):
+        reason = check_graph(rel, content)
     if reason:
         deny(reason)
 

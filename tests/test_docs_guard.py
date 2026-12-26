@@ -317,3 +317,71 @@ def test_壊れた入力でも終了コード0で何も出さない(env):
     assert r.returncode == 0 and r.stdout == b""
 
 
+# --- A. 置き場（実装計画のグラフ） ----------------------------------------------
+
+
+HEAD = "| タスク | 担当 | 先に必要なタスク | 完了条件 | 不合格のとき |\n|---|---|---|---|---|\n"
+TITLE = "# p Implementation Plan\n"
+GRAPH = TITLE + "\n## グラフ\n\n" + HEAD
+
+
+def plan(proj, content, rel="docs/plans/p.md", tool="Write"):
+    payload = edit(proj, rel, tool=tool)
+    payload["tool_input"]["content"] = content
+    return payload
+
+
+@pytest.mark.parametrize("content", [
+    GRAPH,
+    "\ufeff" + GRAPH.replace("\n", "\r\n"),
+    TITLE + "\nグラフ: 不要（タスクが1つ）\n",
+    TITLE + "\nグラフ：不要(one task)\n",
+    TITLE + "\n```x``` を使う\n\n## グラフ\n\n" + HEAD,
+])
+def test_グラフか理由つきの不要がある計画は通す(run, proj, content):
+    assert run("pre-tool", plan(proj, content)).out == ""
+
+
+@pytest.mark.parametrize("content", [
+    TITLE,
+    "# p\n\n### Task 1: 調査\n",
+    TITLE + "\n## グラフ\n",
+    GRAPH.replace(" 不合格のとき |", ""),
+    TITLE + "\n## グラフ\n\n## 別の節\n\n" + HEAD,
+    TITLE + "\n```markdown\n## グラフ\n\n" + HEAD + "```\n",
+    TITLE + "\n~~~\n## グラフ\n\n" + HEAD + "~~~\n",
+    TITLE + "\nグラフ: 不要\n",
+    TITLE + "\nグラフ: 不要（）\n",
+    "# p\n\n```x``` を使う\n\n### Task 1: 調査\n",
+])
+def test_グラフがない計画の新規作成は拒否する(run, proj, content):
+    reason = denied(run("pre-tool", plan(proj, content)))
+    assert reason and "グラフ" in reason and "reference/graph-rules.md" in reason
+
+
+@pytest.mark.parametrize("content", [
+    "# まとめ\n\n状態: 進行中\n",
+    "# メモ\n\n~~~\n### Task 1: 例\n~~~\n",
+    "# メモ\n\n````\n```\n### Task 1: 例\n```\n````\n",
+])
+def test_実装計画ではない本文はグラフを検査しない(run, proj, content):
+    assert run("pre-tool", plan(proj, content)).out == ""
+
+
+def test_大文字のパスでもグラフを検査する(run, proj):
+    assert denied(run("pre-tool", plan(proj, TITLE, rel="Docs/Plans/P.md")))
+
+
+@pytest.mark.parametrize("rel", [
+    "docs/plans/archive/p.md", "docs/plans/README.md", "docs/plans/template.md",
+    "docs/plans/p.txt", "docs/spec/p.md",
+])
+def test_計画ではないファイルはグラフを検査しない(run, proj, rel):
+    assert run("pre-tool", plan(proj, TITLE, rel=rel)).out == ""
+
+
+def test_既存の計画の上書きはグラフを検査しない(run, proj):
+    write(proj, "docs/plans/p.md")
+    assert run("pre-tool", plan(proj, TITLE)).out == ""
+
+
