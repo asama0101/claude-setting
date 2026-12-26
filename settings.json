@@ -16,7 +16,6 @@
       "Bash(git rev-parse *)",
       "Bash(git branch)",
       "Bash(ls *)",
-      "Bash(grep *)",
       "Bash(cat *)",
       "Bash(head *)",
       "Bash(tail *)",
@@ -74,7 +73,31 @@
       "Read(**/.git/config)",
       "Read(**/*.jks)",
       "Read(**/*.keystore)",
-      "Read(**/credentials*)"
+      "Read(**/credentials*)",
+      "Read(**/secrets/**)",
+      "Read(~/.ssh/**)",
+      "Edit(~/.ssh/**)",
+      "Read(~/.claude/.credentials.json)",
+      "Edit(~/.claude/.credentials.json)",
+      "Read(~/.git-credentials)",
+      "Edit(~/.git-credentials)",
+      "Read(~/.pypirc)",
+      "Edit(~/.pypirc)",
+      "Read(~/.azure/**)",
+      "Edit(~/.azure/**)",
+      "Read(~/.aws/credentials)",
+      "Edit(~/.aws/credentials)",
+      "Read(~/.config/gcloud/**)",
+      "Edit(~/.config/gcloud/**)",
+      "Read(~/.netrc)",
+      "Edit(~/.netrc)",
+      "Read(~/.npmrc)",
+      "Edit(~/.npmrc)",
+      "Read(~/.docker/config.json)",
+      "Edit(~/.docker/config.json)",
+      "Read(~/.kube/config)",
+      "Edit(~/.kube/config)",
+      "Read(~/.aws/config)"
     ],
     "ask": [
       "Bash(git reset --hard *)",
@@ -82,9 +105,6 @@
       "Bash(git checkout -- *)",
       "Bash(git restore *)",
       "Bash(git checkout .)",
-      "Bash(rm -r *)",
-      "Bash(rm -rf *)",
-      "Bash(rm -fr *)",
       "Bash(git switch --discard-changes *)",
       "Bash(git switch -f *)",
       "Bash(git switch --force *)"
@@ -92,7 +112,6 @@
     "defaultMode": "auto",
     "disableBypassPermissionsMode": "disable"
   },
-  "model": "sonnet",
   "hooks": {
     "SessionStart": [
       {
@@ -133,6 +152,16 @@
           {
             "type": "command",
             "command": "py \"$HOME/.claude/hooks/docs_guard.py\" pre-tool || python3 \"$HOME/.claude/hooks/docs_guard.py\" pre-tool || python \"$HOME/.claude/hooks/docs_guard.py\" pre-tool || true",
+            "timeout": 15
+          }
+        ]
+      },
+      {
+        "matcher": "Bash",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "py \"$HOME/.claude/hooks/delete_guard.py\" || python3 \"$HOME/.claude/hooks/delete_guard.py\" || python \"$HOME/.claude/hooks/delete_guard.py\" || true",
             "timeout": 15
           }
         ]
@@ -202,14 +231,16 @@
       }
     ]
   },
+  "autoUpdatesChannel": "stable",
   "language": "japanese",
   "effortLevel": "high",
   "tui": "fullscreen",
   "skipWorkflowUsageWarning": true,
   "theme": "dark",
+  "feedbackSurveyRate": 0,
   "remoteControlAtStartup": false,
-  "inputNeededNotifEnabled": true,
-  "agentPushNotifEnabled": true,
+  "inputNeededNotifEnabled": false,
+  "agentPushNotifEnabled": false,
   "skipAutoPermissionPrompt": true,
   "autoMode": {
     "environment": [
