@@ -42,6 +42,7 @@ DENY_GRAPH = (
     "列が タスク・担当・先に必要なタスク・完了条件・不合格のとき の表を書いてください。"
     "グラフが要らない計画は「グラフ: 不要（理由）」の行を書きます。詳細は reference/graph-rules.md。"
 )
+DENY_TABLE = "{rel} のグラフの表を直してください。{why}。詳細は reference/graph-rules.md。"
 GRAPH_COLUMNS = {"タスク", "担当", "先に必要なタスク", "完了条件", "不合格のとき"}
 DENY_LEDGER = "SPEC・ADR・実装計画の整合を直してから、もう一度実行してください（reference/docs-rules.md）。\n{items}"
 REASON_C = (
@@ -118,8 +119,44 @@ def check_path(rel):
     return DENY_PATH.format(rel=rel, why=why, layout=LAYOUT) if why else None
 
 
+def cells(line):
+    """表の1行をセルに分ける。\\| は区切りにしない。"""
+    return [c.strip() for c in re.split(r"(?<!\\)\|", line.strip("|"))]
+
+
+def table_problem(columns, rows, tasks):
+    """グラフの表の中身の誤りを1つ返す。なければ None。tasks は「### Task N」の番号の集合。"""
+    if not rows:
+        return "表にタスクの行がありません"
+    needs = {}
+    for row in rows:
+        row = dict(zip(columns, row))
+        number = re.match(r"\d+", row.get("タスク", ""))
+        if not number:
+            return f"タスクの列は番号で始めます（{row.get('タスク', '')}）"
+        number = int(number[0])
+        if number in needs:
+            return f"タスクの番号 {number} が重複しています"
+        need = row.get("先に必要なタスク", "")
+        if need != "なし" and not re.fullmatch(r"\d+([ \t]*[,、・][ \t]*\d+)*", need):
+            return f"先に必要なタスクは「なし」か番号の並びにします（{need}）"
+        needs[number] = {int(n) for n in re.findall(r"\d+", need)}
+    if set(needs) != tasks:
+        return f"表の番号 {sorted(needs)} と「### Task N」の番号 {sorted(tasks)} が一致しません"
+    unknown = set().union(*needs.values()) - set(needs)
+    if unknown:
+        return f"先に必要なタスク {sorted(unknown)} が存在しません"
+    while needs:  # 先に必要なタスクが残っていないものから外す。外せなくなれば循環
+        ready = [n for n, need in needs.items() if not need & set(needs)]
+        if not ready:
+            return f"依存が循環しています（{sorted(needs)}）"
+        for n in ready:
+            del needs[n]
+    return None
+
+
 def check_graph(rel, content):
-    """A: docs/plans/ の直下の実装計画に、グラフも理由つきの不要もなければ、拒否の理由を返す。
+    """A: docs/plans/ の直下の実装計画に、正しいグラフも理由つきの不要もなければ、拒否の理由を返す。
 
     実装計画とみなすのは、コードブロックの外に「### Task 番号」の見出しか、
     「Implementation Plan」を含む「# 」の題がある本文だけ（まとめ・引き継ぎメモは通す）。
@@ -128,22 +165,37 @@ def check_graph(rel, content):
     if parts[:-1] != ["docs", "plans"] or not parts[-1].endswith(".md") or parts[-1] in NOT_DOCS:
         return None
     fence, in_graph, is_plan = "", False, False
+    columns, rows, in_table, tasks = None, [], False, set()
     for line in content.lstrip("\ufeff").splitlines():
         line = line.strip()
         mark = re.match(r"`{3,}(?=[^`]*$)|~{3,}", line)  # ``` の行は、後ろに ` がなければ開き
+        if in_table and not line.startswith("|"):
+            in_table = False
         if fence:  # コードブロックの中は読まない。同じ記号で、開きと同じ長さ以上の行が閉じ
             if mark and mark[0].startswith(fence) and line == mark[0]:
                 fence = ""
         elif mark:
             fence = mark[0]
-        elif re.match(r"### Task \d", line) or (line.startswith("# ") and "Implementation Plan" in line):
+        elif task := re.match(r"### Task (\d+)", line):
+            is_plan = True
+            tasks.add(int(task[1]))
+        elif line.startswith("# ") and "Implementation Plan" in line:
             is_plan = True
         elif line.startswith("## "):
             in_graph = line == "## グラフ"
-        elif ((in_graph and line.startswith("|") and GRAPH_COLUMNS <= {c.strip() for c in line.split("|")})
-                or re.fullmatch(r"グラフ[ \t]*[:：][ \t]*不要[ \t]*[（(]\s*[^\s）)].*[）)]", line)):
+        elif in_table:
+            if not re.fullmatch(r"[|\-: \t]+", line):  # 区切りの行は読まない
+                rows.append(cells(line))
+        elif in_graph and columns is None and line.startswith("|") and GRAPH_COLUMNS <= set(cells(line)):
+            columns, in_table = cells(line), True
+        elif re.fullmatch(r"グラフ[ \t]*[:：][ \t]*不要[ \t]*[（(]\s*[^\s）)].*[）)]", line):
             return None
-    return DENY_GRAPH.format(rel=rel) if is_plan else None
+    if not is_plan:
+        return None
+    if columns is None:
+        return DENY_GRAPH.format(rel=rel)
+    why = table_problem(columns, rows, tasks)
+    return DENY_TABLE.format(rel=rel, why=why) if why else None
 
 
 def read(path):
