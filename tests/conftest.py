@@ -5,6 +5,7 @@
 """
 import json
 import os
+import shutil
 import subprocess
 import sys
 from pathlib import Path
@@ -72,25 +73,48 @@ def git(env):
     return run
 
 
+@pytest.fixture(scope="session")
+def repo_templates(tmp_path_factory):
+    """make_repo のひな形を置くフォルダ。リモートの種類ごとに、最初に使うときだけ作る。"""
+    return tmp_path_factory.mktemp("repo-templates")
+
+
+def _build_repo(git, work: Path, bare: Path, remote: str | None) -> None:
+    work.mkdir(parents=True)
+    git(work, "init", "-b", "main")
+    (work / "README.md").write_text("# t\n", encoding="utf-8")
+    git(work, "add", "-A")
+    git(work, "commit", "-m", "chore: 初回")
+    if remote:
+        subprocess.run(["git", "init", "--bare", "-b", "main", str(bare)], check=True, capture_output=True)
+        url = "https://github.com/test/repo.git" if remote == "github" else bare.as_posix()
+        git(work, "remote", "add", "origin", url)
+        if remote == "github":
+            git(work, "config", f"url.{bare.as_posix()}.insteadOf", url)
+        git(work, "push", "-u", "origin", "main")
+        git(work, "remote", "set-head", "origin", "main")
+
+
 @pytest.fixture
-def make_repo(tmp_path, git):
-    """リポジトリを作る。github=True なら origin の URL を github.com にし、実体はローカルの bare にする。"""
+def make_repo(tmp_path, git, repo_templates):
+    """リポジトリを作る。github=True なら origin の URL を github.com にし、実体はローカルの bare にする。
+
+    git の起動を減らすため、ひな形をコピーし、設定の中の bare のパスだけを書き換える。
+    """
     def make(name="work", remote="github"):
+        template = repo_templates / str(remote)
+        if not template.exists():
+            _build_repo(git, template / "work", template / "remote.git", remote)
         work = tmp_path / name
-        work.mkdir()
-        git(work, "init", "-b", "main")
-        (work / "README.md").write_text("# t\n", encoding="utf-8")
-        git(work, "add", "-A")
-        git(work, "commit", "-m", "chore: 初回")
         bare = tmp_path / (name + "-remote.git")
+        shutil.copytree(template / "work", work)
         if remote:
-            subprocess.run(["git", "init", "--bare", "-b", "main", str(bare)], check=True, capture_output=True)
-            url = "https://github.com/test/repo.git" if remote == "github" else bare.as_posix()
-            git(work, "remote", "add", "origin", url)
-            if remote == "github":
-                git(work, "config", f"url.{bare.as_posix()}.insteadOf", url)
-            git(work, "push", "-u", "origin", "main")
-            git(work, "remote", "set-head", "origin", "main")
+            shutil.copytree(template / "remote.git", bare)
+            config = work / ".git" / "config"
+            text = config.read_text(encoding="utf-8")
+            config.write_text(
+                text.replace((template / "remote.git").as_posix(), bare.as_posix()), encoding="utf-8",
+            )
         return SimpleNamespace(path=work, bare=bare)
     return make
 
