@@ -843,4 +843,9 @@ def test_reference_reviewのひな形とREVIEWmdに必要な項目がある():
             assert expected in text, (name, expected)
         assert len(text.splitlines()) <= 60, name
         headings.append(re.findall(r"^## .+$", text, re.MULTILINE))
+        for section in re.split(r"^## ", text, flags=re.MULTILINE)[1:]:
+            title, _, body = section.partition("\n")
+            assert body.strip(), (name, title)
     assert headings[0] == headings[1]
+    for expected in ("Claude が指示を誤読する", "危険な操作を通す", "1体につき5件まで", "- `docs/`"):
+        assert expected in text, expected
