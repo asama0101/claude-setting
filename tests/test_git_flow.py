@@ -796,14 +796,24 @@ def test_reference_reviewにリスクと再レビューの決まりがある():
     risk = text.split("## リスクの判定")[1].split("\n## ")[0]
     for level in ("高", "中", "低"):
         assert re.search(rf"^\| {level} \|", risk, re.MULTILINE), level
-    for expected in ("合計3回まで", "「既存」を除く", "REVIEW.md", "仮の判定は伝えない", "自分だけで決めない",
-                     "直さない理由", "根本原因", "この変更で古くなる記述"):
+    for expected in ("合計3回まで", "「既存」を除く", "REVIEW.md", "仮の判定は伝えない",
+                     "直さない理由", "根本原因", "この変更で古くなる記述", "投票役", "2体以上", "リポジトリ全体",
+                     "review-md-template.md", "件数", "/simplify", "デザインの指針"):
         assert expected in text, expected
-    assert "再レビューはしない" not in text
+    for heading in ("## 確かめる", "## REVIEW.md", "### 2. 投票で確かめる"):
+        assert re.search(rf"^{re.escape(heading)}$", text, re.MULTILINE), heading
+    for removed in ("再レビューはしない", "約100行", "自分だけで決めない"):
+        assert removed not in text, removed
 
 
 def test_reference_git_flowの段階5にPR本文の項目がある():
     text = (ROOT / "reference" / "git-flow.md").read_text(encoding="utf-8")
     step5 = text.split("\n5. ")[1].split("\n6. ")[0]
-    for expected in ("review.md", "リスク", "テスト", "戻し方", "特に見てほしい点", "未確認の点"):
+    for expected in ("review.md", "リスク", "テスト", "戻し方", "特に見てほしい点", "未確認の点", "該当する行"):
         assert expected in step5, expected
+
+
+def test_reference_git_flowの段階6に解説の決まりがある():
+    text = (ROOT / "reference" / "git-flow.md").read_text(encoding="utf-8")
+    step6 = text.split("\n6. ")[1].split("\n7. ")[0]
+    assert "解説" in step6
