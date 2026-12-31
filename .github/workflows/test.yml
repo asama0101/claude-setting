@@ -11,12 +11,13 @@ jobs:
   pytest:
     runs-on: windows-latest
     timeout-minutes: 15
-    env:
-      PYTHONUTF8: "1"  # 日本語のテスト名を、ログでそのまま読めるようにする
     steps:
       - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
       - uses: actions/setup-python@v7
         with:
           python-version: "3.14"
       - run: python -m pip install -r requirements-dev.txt
-      - run: python -m pytest -ra
+      # -X utf8: 日本語のテスト名をログで読めるようにする。環境変数にすると、テスト対象の Hook にも効いてしまう
+      - run: python -X utf8 -m pytest -ra
