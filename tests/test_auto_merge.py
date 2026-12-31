@@ -126,6 +126,15 @@ def _newer_status(state, context=MARK, login="owner"):
     return change
 
 
+def _other_run(status, conclusion):
+    """テストではないワークフローの実行。check_runs には現れない想定。"""
+    def change(case):
+        case["workflow_runs"].append(
+            {"id": 9, "name": "lint", "event": "push", "status": status, "conclusion": conclusion},
+        )
+    return change
+
+
 def _newer_run(**fields):
     def change(case):
         case["workflow_runs"].insert(0, {**case["workflow_runs"][0], "id": 2, **fields})
@@ -154,6 +163,23 @@ def _newer_run(**fields):
     pytest.param(_set("workflow_runs", 0, "event", value="push"), id="テストが PR の実行でない"),
     pytest.param(_newer_run(status="in_progress", conclusion=None), id="最新のテストが実行中"),
     pytest.param(_newer_run(conclusion="failure"), id="最新のテストが失敗"),
+    *[
+        pytest.param(_other_run(status, None), id=f"ほかのワークフローが {status}")
+        for status in ("queued", "waiting", "in_progress")
+    ],
+    *[
+        pytest.param(_other_run("completed", conclusion), id=f"ほかのワークフローが {conclusion}")
+        for conclusion in ("startup_failure", "action_required", "failure")
+    ],
+    pytest.param(
+        lambda case: case["workflow_runs"].append({**case["workflow_runs"][0], "id": 0, "conclusion": "failure"}),
+        id="古いテストの失敗",
+    ),
+    # 全件の判定では止まらないので、id が最大の実行を「最新」に選んでいることを確かめられる
+    pytest.param(
+        lambda case: case["workflow_runs"].append({**case["workflow_runs"][0], "id": 2, "conclusion": "skipped"}),
+        id="末尾にある最新のテストがスキップ",
+    ),
     pytest.param(_set("check_runs", 0, "conclusion", value="failure"), id="ほかの検査が失敗"),
     pytest.param(_set("check_runs", 0, "conclusion", value="cancelled"), id="ほかの検査が取り消し"),
     pytest.param(_set("check_runs", 0, "status", value="in_progress"), id="ほかの検査が実行中"),
@@ -182,10 +208,8 @@ def test_one_change_blocks(judge, change):
         lambda case: case["statuses"].append({"context": MARK, "state": "failure", "creator": {"login": "owner"}}),
         id="古い印の失敗",
     ),
-    pytest.param(
-        lambda case: case["workflow_runs"].append({**case["workflow_runs"][0], "id": 0, "conclusion": "failure"}),
-        id="古いテストの失敗",
-    ),
+    pytest.param(_other_run("completed", "skipped"), id="ほかのワークフローがスキップ"),
+    pytest.param(_other_run("completed", "neutral"), id="ほかのワークフローが neutral"),
 ])
 def test_allowed_variations(judge, change):
     case = _case()
@@ -370,10 +394,33 @@ def test_template_test_workflow_name_matches():
     assert watched == env
 
 
-def test_template_status_filter():
+def test_template_job_condition():
     condition = re.search(r"^    if: >-\n((?:      .*\n)+)", _template(), re.MULTILINE).group(1)
-    assert f"github.event.context == '{MARK}'" in condition
-    assert "github.event.state == 'success'" in condition
+    assert " ".join(condition.split()) == (
+        "github.event_name == 'workflow_run' || "
+        f"(github.event.context == '{MARK}' && github.event.state == 'success')"
+    )
+
+
+def test_template_permissions():
+    text = _template()
+    block = re.search(r"^permissions:\n((?:  .*\n)+)", text, re.MULTILINE).group(1)
+    assert block.splitlines() == [
+        "  contents: write",
+        "  pull-requests: write",
+        "  checks: read",
+        "  statuses: read",
+        "  actions: read",
+    ]
+    # ジョブの側で権限を足せないようにする
+    assert len(re.findall(r"^\s*permissions:", text, re.MULTILINE)) == 1
+
+
+def test_template_head_sha():
+    sha = "${{ github.event.sha || github.event.workflow_run.head_sha }}"
+    text = _template()
+    assert re.findall(r"^\s*HEAD_SHA: (.+)$", text, re.MULTILINE) == [sha]
+    assert re.findall(r"^\s*group: (.+)$", text, re.MULTILINE) == [f"auto-merge-{sha}"]
 
 
 def test_template_safety():

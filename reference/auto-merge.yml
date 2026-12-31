@@ -102,11 +102,13 @@ jobs:
               tests = [r for r in workflow_runs if r["name"] == test_workflow and r["event"] == "pull_request"]
               if not tests or max(tests, key=lambda r: r["id"])["conclusion"] != "success":
                   reasons.append(f"テスト {test_workflow} が成功していない")
-              reasons += [
-                  f"検査 {c['name']} が失敗か実行中"
-                  for c in check_runs
-                  if c["status"] != "completed" or c["conclusion"] not in ("success", "neutral", "skipped")
-              ]
+              # ワークフローの実行は、check_runs に現れない失敗や待ちがあるので、全件を見る
+              for label, runs in (("検査", check_runs), ("ワークフロー", workflow_runs)):
+                  reasons += [
+                      f"{label} {r['name']} が失敗か実行中"
+                      for r in runs
+                      if r["status"] != "completed" or r["conclusion"] not in ("success", "neutral", "skipped")
+                  ]
 
               for file in files:
                   paths = [file["filename"]]
