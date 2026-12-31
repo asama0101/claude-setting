@@ -11,6 +11,8 @@ jobs:
   pytest:
     runs-on: windows-latest
     timeout-minutes: 15
+    env:
+      PYTHONUTF8: "1"  # 日本語のテスト名を、ログでそのまま読めるようにする
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-python@v7
