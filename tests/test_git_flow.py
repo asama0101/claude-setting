@@ -802,6 +802,16 @@ def test_reference_reviewにリスクと再レビューの決まりがある():
         assert expected in text, expected
     for heading in ("## 確かめる", "## REVIEW.md", "### 2. 投票で確かめる"):
         assert re.search(rf"^{re.escape(heading)}$", text, re.MULTILINE), heading
+    for row in (
+        "| 低 | 2体: 目的・正しさ（観点1〜4）／それ以外（5〜14） | 1体 |",
+        "| 中 | 3体: 目的・正しさ（観点1〜4）／使う側（6〜9）／リスク・制約（5・10〜14） | 3体 |",
+        "| 高 | 中の3体と、反証役1体 | 3体 |",
+        "| 「成立する」が2体以上 | 「成立する」 | 採る |",
+        "| 「確かめられない」が2体以上 | 「確かめられない」 | 採らずに「未確認」とする |",
+        "| それ以外 | 「成立しない」 | 却下する |",
+    ):
+        assert row in text.splitlines(), row
+    assert "PR の本文にもコメントにも書かず" in text
     for removed in ("再レビューはしない", "約100行", "自分だけで決めない"):
         assert removed not in text, removed
 
@@ -817,3 +827,9 @@ def test_reference_git_flowの段階6に解説の決まりがある():
     text = (ROOT / "reference" / "git-flow.md").read_text(encoding="utf-8")
     step6 = text.split("\n6. ")[1].split("\n7. ")[0]
     assert "解説" in step6
+
+
+def test_reference_git_flowの段階7に案内の条件がある():
+    text = (ROOT / "reference" / "git-flow.md").read_text(encoding="utf-8")
+    step7 = text.split("\n7. ")[1].split("\n8. ")[0]
+    assert "すべての指摘に答えてある" in step7
