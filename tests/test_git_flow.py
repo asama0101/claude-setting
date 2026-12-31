@@ -796,7 +796,8 @@ def test_reference_reviewにリスクと再レビューの決まりがある():
     risk = text.split("## リスクの判定")[1].split("\n## ")[0]
     for level in ("高", "中", "低"):
         assert re.search(rf"^\| {level} \|", risk, re.MULTILINE), level
-    for expected in ("合計3回まで", "既存", "REVIEW.md"):
+    for expected in ("合計3回まで", "「既存」を除く", "REVIEW.md", "仮の判定は伝えない", "自分だけで決めない",
+                     "直さない理由", "根本原因", "この変更で古くなる記述"):
         assert expected in text, expected
     assert "再レビューはしない" not in text
 
