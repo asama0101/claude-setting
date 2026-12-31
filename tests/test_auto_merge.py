@@ -180,6 +180,7 @@ def _newer_run(**fields):
         lambda case: case["workflow_runs"].append({**case["workflow_runs"][0], "id": 2, "conclusion": "skipped"}),
         id="末尾にある最新のテストがスキップ",
     ),
+    pytest.param(_newer_run(conclusion="skipped"), id="先頭にある最新のテストがスキップ"),
     pytest.param(_set("check_runs", 0, "conclusion", value="failure"), id="ほかの検査が失敗"),
     pytest.param(_set("check_runs", 0, "conclusion", value="cancelled"), id="ほかの検査が取り消し"),
     pytest.param(_set("check_runs", 0, "status", value="in_progress"), id="ほかの検査が実行中"),
@@ -308,8 +309,10 @@ def test_main_merges_checked_commit(run_main):
     assert _merges(calls) == [
         ["pr", "merge", "7", "--repo", REPO, "--squash", "--match-head-commit", SHA],
     ]
-    # テストの実行は、確かめるコミットに絞って取る
-    assert f"head_sha={SHA}" in next(c for c in calls if RUNS in c)
+    # 実行の一覧はコミットだけで絞る。status などで絞ると、失敗や実行中を取りこぼす
+    assert next(c for c in calls if RUNS in c) == [
+        "api", "--method", "GET", "--paginate", "--slurp", RUNS, "-f", f"head_sha={SHA}", "-f", "per_page=100",
+    ]
 
 
 def test_main_reads_every_page(run_main):
@@ -395,7 +398,8 @@ def test_template_test_workflow_name_matches():
 
 
 def test_template_job_condition():
-    condition = re.search(r"^    if: >-\n((?:      .*\n)+)", _template(), re.MULTILINE).group(1)
+    # 空行をはさんでも式は続くので、空行も取り込む
+    condition = re.search(r"^    if: >-\n((?:(?:      .*|[ \t]*)\n)+)", _template(), re.MULTILINE).group(1)
     assert " ".join(condition.split()) == (
         "github.event_name == 'workflow_run' || "
         f"(github.event.context == '{MARK}' && github.event.state == 'success')"
@@ -404,8 +408,9 @@ def test_template_job_condition():
 
 def test_template_permissions():
     text = _template()
-    block = re.search(r"^permissions:\n((?:  .*\n)+)", text, re.MULTILINE).group(1)
-    assert block.splitlines() == [
+    # 空行や行頭のコメントをはさんでも対応は続くので、取り込んでから除く
+    block = re.search(r"^permissions:\n((?:(?:[ \t#].*)?\n)+)", text, re.MULTILINE).group(1)
+    assert [line for line in block.splitlines() if line.strip() and not line.lstrip().startswith("#")] == [
         "  contents: write",
         "  pull-requests: write",
         "  checks: read",
@@ -421,6 +426,11 @@ def test_template_head_sha():
     text = _template()
     assert re.findall(r"^\s*HEAD_SHA: (.+)$", text, re.MULTILINE) == [sha]
     assert re.findall(r"^\s*group: (.+)$", text, re.MULTILINE) == [f"auto-merge-{sha}"]
+
+
+def test_template_concurrency_on_job():
+    """ワークフロー全体に付けると、if で飛ばす実行が、待ちの実行を取り消す。"""
+    assert re.findall(r"^( *)concurrency:", _template(), re.MULTILINE) == ["    "]
 
 
 def test_template_safety():
