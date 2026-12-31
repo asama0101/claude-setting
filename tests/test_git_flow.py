@@ -789,3 +789,20 @@ def test_reference_git_flowに必要な内容がある():
     for expected in ("## バージョン表記の定義", r"^v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$",
                      "## 各段階を Hook がどう扱うか", "feat/", "fix/", "docs/", "chore/", "--squash", "git push origin --delete", "git branch -D"):
         assert expected in text, expected
+
+
+def test_reference_reviewにリスクと再レビューの決まりがある():
+    text = (ROOT / "reference" / "review.md").read_text(encoding="utf-8")
+    risk = text.split("## リスクの判定")[1].split("\n## ")[0]
+    for level in ("高", "中", "低"):
+        assert re.search(rf"^\| {level} \|", risk, re.MULTILINE), level
+    for expected in ("合計3回まで", "既存", "REVIEW.md"):
+        assert expected in text, expected
+    assert "再レビューはしない" not in text
+
+
+def test_reference_git_flowの段階5にPR本文の項目がある():
+    text = (ROOT / "reference" / "git-flow.md").read_text(encoding="utf-8")
+    step5 = text.split("\n5. ")[1].split("\n6. ")[0]
+    for expected in ("review.md", "リスク", "テスト", "戻し方", "特に見てほしい点", "未確認の点"):
+        assert expected in step5, expected
