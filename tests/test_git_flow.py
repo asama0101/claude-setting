@@ -833,3 +833,14 @@ def test_reference_git_flowの段階7に案内の条件がある():
     text = (ROOT / "reference" / "git-flow.md").read_text(encoding="utf-8")
     step7 = text.split("\n7. ")[1].split("\n8. ")[0]
     assert "すべての指摘に答えてある" in step7
+
+
+def test_reference_reviewのひな形とREVIEWmdに必要な項目がある():
+    headings = []
+    for name in ("reference/review-md-template.md", "REVIEW.md"):
+        text = (ROOT / name).read_text(encoding="utf-8")
+        for expected in ("失敗とは", "対象外", "上限", "根拠", "件数"):
+            assert expected in text, (name, expected)
+        assert len(text.splitlines()) <= 60, name
+        headings.append(re.findall(r"^## .+$", text, re.MULTILINE))
+    assert headings[0] == headings[1]
