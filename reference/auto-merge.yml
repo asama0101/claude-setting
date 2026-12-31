@@ -1,0 +1,182 @@
+# 低リスクの PR の自動マージ。Claude がレビュー済みの印 claude-review/low-risk を付けた PR を、
+# 条件がそろったときだけ squash でマージする。
+# 使い方: このファイルを、そのリポジトリの .github/workflows/auto-merge.yml にコピーする。
+# 書き換えるのは次の2か所だけで、どちらもテストのワークフローの名前（name:）にする。
+#   1. on.workflow_run.workflows
+#   2. env.TEST_WORKFLOW
+# PR のコードは取得も実行もしない。GitHub の API で読むだけにする。
+name: auto-merge
+
+on:
+  status:
+  workflow_run:
+    workflows: [test]
+    types: [completed]
+
+permissions:
+  contents: write
+  pull-requests: write
+  checks: read
+  statuses: read
+  actions: read
+
+env:
+  TEST_WORKFLOW: test
+
+jobs:
+  merge:
+    # 絞り込みで動かない実行が、待ちの実行を取り消さないように、concurrency はジョブに付ける
+    if: >-
+      github.event_name == 'workflow_run' ||
+      (github.event.context == 'claude-review/low-risk' && github.event.state == 'success')
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    concurrency:
+      group: auto-merge-${{ github.event.sha || github.event.workflow_run.head_sha }}
+      cancel-in-progress: false
+    steps:
+      - name: 条件を確かめてマージする
+        shell: python
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          HEAD_SHA: ${{ github.event.sha || github.event.workflow_run.head_sha }}
+        run: |
+          import json
+          import os
+          import re
+          import shutil
+          import subprocess
+          import sys
+
+          MARK = "claude-review/low-risk"
+          # 認める場所は、大文字と小文字を区別する
+          ROOT_DOCS = r"README(\..+)?\.md|CHANGELOG\.md"
+          DOCS_SUFFIXES = (".md", ".png", ".jpg", ".jpeg", ".gif", ".webp")
+          # 必ず止める場所は、大文字と小文字を区別しない
+          BLOCKED_NAMES = {"claude.md", "claude.local.md", "agents.md", "gemini.md", "skill.md", "review.md"}
+          BLOCKED_DIRS = ("docs/spec/", "docs/adr/", "docs/plans/", "docs/superpowers/")
+
+
+          def path_allowed(path: str) -> bool:
+              *dirs, name = path.split("/")
+              if "\\" in path or any(part in ("", "..") for part in [*dirs, name]):
+                  return False
+              if name.casefold() in BLOCKED_NAMES or any(d.startswith(".") for d in dirs):
+                  return False
+              if path.casefold().startswith(BLOCKED_DIRS):
+                  return False
+              if not dirs:
+                  return re.fullmatch(ROOT_DOCS, name) is not None
+              return dirs[0] == "docs" and name.endswith(DOCS_SUFFIXES)
+
+
+          def blockers(
+              pr: dict,
+              files: list[dict],
+              statuses: list[dict],
+              check_runs: list[dict],
+              workflow_runs: list[dict],
+              owner: str,
+              test_workflow: str,
+          ) -> list[str]:
+              """マージしない理由を返す。空なら、すべての条件を満たす。"""
+              reasons = []
+              base = pr["base"]
+              if pr["state"] != "open" or pr["draft"] is not False:
+                  reasons.append("PR が開いていないか、下書き")
+              if base["ref"] != base["repo"]["default_branch"]:
+                  reasons.append("宛先が既定のブランチではない")
+              head_repo = pr["head"]["repo"]
+              if pr["user"]["login"] != owner or not head_repo or head_repo["full_name"] != base["repo"]["full_name"]:
+                  reasons.append("作成者が所有者ではないか、fork からの PR")
+
+              latest = {}  # 一覧は新しい順なので、context ごとに最初のものが最新
+              for status in statuses:
+                  latest.setdefault(status["context"], status)
+              mark = latest.get(MARK)
+              if not mark or (mark.get("creator") or {}).get("login") != owner:
+                  reasons.append(f"所有者が付けた印 {MARK} がない")
+              reasons += [f"ステータス {c} が成功していない" for c, s in latest.items() if s["state"] != "success"]
+
+              tests = [r for r in workflow_runs if r["name"] == test_workflow and r["event"] == "pull_request"]
+              if not tests or max(tests, key=lambda r: r["id"])["conclusion"] != "success":
+                  reasons.append(f"テスト {test_workflow} が成功していない")
+              reasons += [
+                  f"検査 {c['name']} が失敗か実行中"
+                  for c in check_runs
+                  if c["status"] != "completed" or c["conclusion"] not in ("success", "neutral", "skipped")
+              ]
+
+              for file in files:
+                  paths = [file["filename"]]
+                  if file["status"] == "renamed":
+                      paths.append(file["previous_filename"])
+                  reasons += [f"認めていない場所: {p}" for p in paths if not path_allowed(p)]
+              if not files or len(files) != pr["changed_files"]:
+                  reasons.append(f"ファイル数が合わないか、0件（取得 {len(files)}、PR {pr['changed_files']}）")
+              return reasons
+
+
+          def gh(*args: str) -> str:
+              command = [shutil.which("gh") or "gh", *args]
+              return subprocess.run(command, check=True, stdout=subprocess.PIPE, encoding="utf-8").stdout
+
+
+          def get(path: str, *fields: str) -> object:
+              options = [option for field in fields for option in ("-f", field)]
+              return json.loads(gh("api", "--method", "GET", path, *options))
+
+
+          def get_all(path: str, key: str | None = None, *fields: str) -> list:
+              """すべてのページを取る。key は、ページが辞書のときの、一覧の名前。"""
+              options = [option for field in (*fields, "per_page=100") for option in ("-f", field)]
+              pages = json.loads(gh("api", "--method", "GET", "--paginate", "--slurp", path, *options))
+              items = []
+              for page in pages:
+                  chunk = page[key] if key else page
+                  if not isinstance(chunk, list) or not all(isinstance(item, dict) for item in chunk):
+                      raise ValueError(f"想定しない応答: {path}")
+                  items += chunk
+              return items
+
+
+          def main() -> int:
+              try:
+                  repo, sha = os.environ["GH_REPO"], os.environ["HEAD_SHA"]
+                  test_workflow = os.environ["TEST_WORKFLOW"]
+                  commit = f"repos/{repo}/commits/{sha}"
+
+                  opened = [p for p in get_all(f"{commit}/pulls") if p["state"] == "open"]
+                  if len(opened) != 1 or opened[0]["head"]["sha"] != sha:
+                      print(f"見送り: {sha} を先頭にする開いた PR が、1件ではない")
+                      return 0
+                  number = int(opened[0]["number"])
+                  pr = get(f"repos/{repo}/pulls/{number}")
+                  if pr["head"]["sha"] != sha:
+                      print(f"見送り: PR #{number} の先頭が変わった")
+                      return 0
+
+                  reasons = blockers(
+                      pr,
+                      get_all(f"repos/{repo}/pulls/{number}/files"),
+                      get_all(f"{commit}/statuses"),
+                      get_all(f"{commit}/check-runs", "check_runs"),
+                      get_all(f"repos/{repo}/actions/runs", "workflow_runs", f"head_sha={sha}"),
+                      repo.split("/")[0],
+                      test_workflow,
+                  )
+                  if reasons:
+                      print(f"見送り: PR #{number}", *reasons, sep="\n- ")
+                      return 0
+
+                  gh("pr", "merge", str(number), "--repo", repo, "--squash", "--match-head-commit", sha)
+                  print(f"PR #{number} をマージした（{sha}）")
+                  return 0
+              except (OSError, subprocess.CalledProcessError, ValueError, KeyError, TypeError, AttributeError) as error:
+                  print(f"確かめられないので、マージしない: {error!r}")
+                  return 1
+
+
+          if __name__ == "__main__":
+              sys.exit(main())
