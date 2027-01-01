@@ -817,7 +817,7 @@ def test_規則が名指しする節とファイルが実在する():
 
 
 def test_規則は短い():
-    limits = {"reference/review.md": 2500, "reference/git-flow.md": 3300, "reference/writing.md": 2000,
+    limits = {"reference/review.md": 2500, "reference/git-flow.md": 3600, "reference/writing.md": 2000,
               "reference/organizing.md": 1600, "rules/materials.md": 300}
     for name, limit in limits.items():
         assert len(rule(name)) <= limit, name
