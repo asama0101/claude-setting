@@ -89,8 +89,8 @@ Claude Code の作業ルールと安全のための設定を、自分のパソ�
 | 項目 | 内容 |
 |---|---|
 | `permissions.allow` | 確認なしで実行するコマンド |
-| `permissions.deny` | 読み書きを禁じるパス（`.env`・`.ssh` など）と、`sudo` |
-| `permissions.ask` | 確認を出すコマンド（8 件） |
+| `permissions.deny` | 読み書きを禁じるパス（`.env`・`.ssh` など）と、`sudo`、`gh api` での PR のマージ |
+| `permissions.ask` | 確認を出すコマンド（10 件） |
 | `language`・`theme` | 応答の言語（日本語）、配色 |
 | `autoUpdatesChannel` | Claude Code 本体の更新（安定版） |
 | `permissions.defaultMode` | 起動時の権限モード（`auto`） |

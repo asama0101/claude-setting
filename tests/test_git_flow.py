@@ -769,9 +769,9 @@ def test_settings_permissions_askの件数がreadmeと一致する(settings):
     ask = settings["permissions"]["ask"]
     assert "Bash(git commit *)" not in ask  # ローカルで元に戻せる。main での commit は Hook が拒否する
     assert "Bash(gh pr create *)" not in ask  # クローズで元に戻せる
-    assert len(ask) == 8
+    assert len(ask) == 10
     readme = (ROOT / "README.md").read_text(encoding="utf-8")
-    assert "| `permissions.ask` | 確認を出すコマンド（8 件） |" in readme
+    assert "| `permissions.ask` | 確認を出すコマンド（10 件） |" in readme
 
 
 def test_uncommitted_warnは削除され参照が残っていない():
