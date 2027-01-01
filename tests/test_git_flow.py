@@ -882,6 +882,15 @@ def test_reference_reviewに資料のときの決まりがある():
     assert "図、グラフ、表にすれば早く伝わる" in section("review-prompts.md", "## 探す役")
 
 
+def test_reference_reviewで資料の直し方と読む範囲が決まっている():
+    assert "元の資料にない内容" in section("review-steps.md", "### 資料のとき")
+    assert "書き足さず、ユーザーに聞く" in section("review-steps.md", "### 資料のとき")
+    assert "資料の全体を読む" in section("review.md", "## リスクの判定")
+    again = "数字か結論が変わるときだけ、もう一度聞く"
+    assert again in section("review.md", "## いつレビューするか")
+    assert again in (ROOT / "reference" / "writing.md").read_text(encoding="utf-8")
+
+
 def test_reference_reviewに安全の決まりがある():
     sections = {
         ("review-steps.md", "### 安全の決まり"): (
