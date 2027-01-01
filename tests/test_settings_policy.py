@@ -1,6 +1,6 @@
 """settings.json の permissions 方針（SPEC A-1〜A-3, A-6）のテスト。
 
-方針: permissions で防ぐのは、秘密情報の閲覧・編集と、修復できない破壊的コマンドだけ。
+方針: permissions で防ぐのは、秘密情報の閲覧・編集と、修復できない破壊的コマンドと、`gh api` でのマージだけ。
 """
 import json
 from pathlib import Path
@@ -13,11 +13,11 @@ ASK = {
     "Bash(git reset --hard *)", "Bash(git clean *)", "Bash(git checkout -- *)", "Bash(git restore *)",
     "Bash(git checkout .)",
     "Bash(git switch --discard-changes *)", "Bash(git switch -f *)", "Bash(git switch --force *)",
+    "Bash(git stash drop *)", "Bash(git stash clear *)",
 }
 ASK_REMOVED = {"Bash(git push *)", "Bash(git tag *)", "Bash(gh pr merge *)", "Bash(gh release create *)"}
-ALLOW_ADDED = {
-    "Bash(git add *)", "Bash(git switch *)", "Bash(git commit *)",
-}
+ALLOW_ADDED = {"Bash(git add *)", "Bash(git switch *)"}
+DENY_MERGE = {"Bash(gh api *pulls/*/merge*)", "Bash(gh api *mergePullRequest*)"}
 DENY_ADDED = {
     "Read(**/.aws/config)", "Read(**/.git/config)", "Read(**/*.jks)", "Read(**/*.keystore)",
     "Read(**/credentials*)", "Read(**/secrets/**)",
@@ -29,25 +29,27 @@ def settings():
     return json.loads((ROOT / "settings.json").read_text(encoding="utf-8"))
 
 
-def test_askは修復できない破壊的コマンドだけで8件(settings):
+def test_askは修復できない破壊的コマンドだけで10件(settings):
     ask = settings["permissions"]["ask"]
     assert set(ask) == ASK
-    assert len(ask) == 8
+    assert len(ask) == 10
     assert not ASK_REMOVED & set(ask)
 
 
-def test_allowに追加した3件があり13件(settings):
+def test_allowに追加した2件があり12件(settings):
     allow = settings["permissions"]["allow"]
     assert ALLOW_ADDED <= set(allow)
-    assert len(allow) == 13
+    assert len(allow) == 12
+    # 許可すると、自動モードの検査（秘密情報の混入など）を通らない
+    assert not [a for a in allow if "git commit" in a]
     assert len(set(allow)) == len(allow)
 
 
-def test_denyは74件で重複がない(settings):
+def test_denyは76件で重複がない(settings):
     deny = settings["permissions"]["deny"]
-    assert DENY_ADDED <= set(deny)
-    assert len(deny) == 74
-    assert len(set(deny)) == 74
+    assert DENY_ADDED | DENY_MERGE <= set(deny)
+    assert len(deny) == 76
+    assert len(set(deny)) == 76
 
 
 def test_denyの既存45件が残っている(settings):

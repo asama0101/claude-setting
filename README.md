@@ -38,6 +38,7 @@ Claude Code の作業ルールと安全のための設定を、自分のパソ�
 
 - 作業用のブランチを作らずに、ファイルを編集しようとすると、ブランチを切るかを聞かれる。
 - プロジェクトとスクラッチパッド（Claude の一時作業フォルダ）の外のファイルを、Claude は削除できない。スクリプトの中での削除は防げない。
+- `mv`・`cp` で、Git で戻せないファイルを上書きしそうなとき、または行き先を判定できないときは、確認が出る。`>` やスクリプトの中での上書きは防げない。
 - コミットしていない変更を消す操作（`git reset --hard` など）の前に、確認が出る。
 - `gh pr merge`（PR のマージ）は、Claude には実行できない。自分で、PR の画面から行う。
 - グラフ（タスクの順番と完了条件の表）のない実装計画を、Claude が `docs/plans/` に新しく作ろうとすると、拒否される。
@@ -89,8 +90,8 @@ Claude Code の作業ルールと安全のための設定を、自分のパソ�
 | 項目 | 内容 |
 |---|---|
 | `permissions.allow` | 確認なしで実行するコマンド |
-| `permissions.deny` | 読み書きを禁じるパス（`.env`・`.ssh` など）と、`sudo` |
-| `permissions.ask` | 確認を出すコマンド（8 件） |
+| `permissions.deny` | 読み書きを禁じるパス（`.env`・`.ssh` など）と、`sudo`、`gh api` での PR のマージ |
+| `permissions.ask` | 確認を出すコマンド（10 件） |
 | `language`・`theme` | 応答の言語（日本語）、配色 |
 | `autoUpdatesChannel` | Claude Code 本体の更新（安定版） |
 | `permissions.defaultMode` | 起動時の権限モード（`auto`） |
@@ -102,7 +103,7 @@ Claude Code の作業ルールと安全のための設定を、自分のパソ�
 | 症状 | 対処 |
 |---|---|
 | `/install` が出ない | `claude-setting` のフォルダで Claude Code を開いているかを確かめる |
-| ブランチの確認が出ない | `py --version` で Python が入っているかを確かめる。入っていなければ、公式サイトから入れる |
+| ブランチの確認が出ない | `py --version`（なければ `python --version`）で Python が入っているかを確かめる。入っていなければ、公式サイトから入れる |
 
 ## ライセンス
 

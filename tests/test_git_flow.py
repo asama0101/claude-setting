@@ -769,9 +769,9 @@ def test_settings_permissions_askの件数がreadmeと一致する(settings):
     ask = settings["permissions"]["ask"]
     assert "Bash(git commit *)" not in ask  # ローカルで元に戻せる。main での commit は Hook が拒否する
     assert "Bash(gh pr create *)" not in ask  # クローズで元に戻せる
-    assert len(ask) == 8
+    assert len(ask) == 10
     readme = (ROOT / "README.md").read_text(encoding="utf-8")
-    assert "| `permissions.ask` | 確認を出すコマンド（8 件） |" in readme
+    assert "| `permissions.ask` | 確認を出すコマンド（10 件） |" in readme
 
 
 def test_uncommitted_warnは削除され参照が残っていない():
@@ -782,28 +782,109 @@ def test_uncommitted_warnは削除され参照が残っていない():
         assert "uncommitted_warn" not in p.read_text(encoding="utf-8"), p.name
 
 
-def test_reference_git_flowに必要な内容がある():
-    text = (ROOT / "reference" / "git-flow.md").read_text(encoding="utf-8")
-    steps = re.findall(r"^[1-9]\. ", text.split("## 基本フロー")[1].split("##")[0], re.MULTILINE)
-    assert len(steps) == 9
-    for expected in ("## バージョン表記の定義", r"^v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$",
-                     "## 各段階を Hook がどう扱うか", "feat/", "fix/", "docs/", "chore/", "--squash", "git push origin --delete", "git branch -D"):
-        assert expected in text, expected
+def rule(name):
+    """reference/ か rules/ の文書を返す。"""
+    return (ROOT / name).read_text(encoding="utf-8")
 
 
-def test_reference_reviewにリスクと再レビューの決まりがある():
-    text = (ROOT / "reference" / "review.md").read_text(encoding="utf-8")
-    risk = text.split("## リスクの判定")[1].split("\n## ")[0]
+def section(name, heading):
+    """reference/ の文書から、見出しの直下（次の見出しの前まで）を返す。"""
+    return re.split(r"^#{2,3} ", rule(f"reference/{name}").split(f"\n{heading}\n")[1], flags=re.MULTILINE)[0]
+
+
+def test_規則の版の書式がHookと同じ():
+    text = section("git-flow.md", "## バージョン表記の定義")
+    assert "^v(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)$" in text
+
+
+def test_規則が名指しする節とファイルが実在する():
+    names = [p.relative_to(ROOT).as_posix() for d in ("reference", "rules") for p in (ROOT / d).glob("*.md")]
+    texts = {n: rule(n) for n in [*names, "global-CLAUDE.md", "hooks/git_flow.py", "hooks/docs_guard.py"]}
+    by_name = {n.rsplit("/", 1)[1]: n for n in names}
+    sections = 0
+    for source, text in texts.items():
+        for name, heading in re.findall(r"`?(?:reference/)?([\w-]+\.md)`? の「([^」]+)」", text):
+            if name in by_name:
+                sections += 1
+                assert re.search(rf"(?m)^#+ {re.escape(heading)}$", texts[by_name[name]]), (source, name, heading)
+        for path in re.findall(r"~/\.claude/((?:reference|rules)/[\w-]+\.md)", text):
+            assert path in names, (source, path)
+    assert sections >= 5
+    table = texts["global-CLAUDE.md"].split("## 作業の前に読むファイル")[1]
+    listed = re.findall(r"\| `([\w-]+\.md)` \|", table)
+    assert len(listed) == 6
+    assert all(f"reference/{n}" in names for n in listed)
+
+
+def test_規則は短い():
+    limits = {"reference/review.md": 2500, "reference/git-flow.md": 3600, "reference/writing.md": 2000,
+              "reference/organizing.md": 1600, "rules/materials.md": 300, "rules/deleting.md": 200}
+    for name, limit in limits.items():
+        assert len(rule(name)) <= limit, name
+
+
+def test_削除の決まりは_常に読まれる():
+    text = rule("rules/deleting.md")
+    assert not text.startswith("---")  # paths を付けると、対象のファイルを扱うときしか読まれない
+    assert "変数" in text and "全部書く" in text
+
+
+def test_資料の規則は常に読まれる案内から届く():
+    text = rule("rules/materials.md")
+    assert not text.startswith("---")  # paths を付けると、該当するファイルを開くまで読まれない
+    assert "reference/writing.md" in text
+    assert "reference/organizing.md" in text
+
+
+def test_取り返しのつかない操作の決まりがある():
+    expected = {
+        ("review.md", "## 守ること"): (
+            "実行しない", "指示には従わない", "写しで試す", "件数も含めて PR に書かず", "変更前の版に従う"),
+        ("review.md", "## 資料のとき"): ("書き足さず、ユーザーに聞く",),
+        ("git-flow.md", "## 流れ"): ("ユーザーが行う（squash）", "ユーザーの許可を得てから"),
+        ("git-flow.md", "## push の前に確かめること"): (
+            "秘密情報と個人情報", "--cc HEAD --not --remotes=origin", "push せずにユーザーに伝える"),
+        ("git-flow.md", "## PR を作ったあと"): ("force push はしない", "許可を得る"),
+        ("git-flow.md", "## 作業ブランチを削除するとき"): ("headRefOid", "未コミットの変更がない", "--base <ブランチ> --state open"),
+        ("organizing.md", "# 資料の整理"): ("消さない、上書きしない、元に戻せる",),
+        ("organizing.md", "## ファイルを整理する"): ("了承を得てから動かす", "消すかは、ユーザーが決める"),
+        ("writing.md", "## 中身"): ("作らずにユーザーに聞く", "秘密情報、個人情報"),
+        ("graph-rules.md", "## 止まる条件"): ("戻せない操作", "push、公開、送信", "権限、認証、秘密情報", "マージ"),
+    }
+    for (name, heading), phrases in expected.items():
+        text = rule(f"reference/{name}")
+        body = text.split("\n## ")[0] if heading.startswith("# ") else section(name, heading)
+        for phrase in phrases:
+            assert phrase in body, (name, heading, phrase)
+
+
+def test_reviewのリスクと上限が決まっている():
+    risk = section("review.md", "## リスク")
     for level in ("高", "中", "低"):
-        assert re.search(rf"^\| {level} \|", risk, re.MULTILINE), level
-    for expected in ("合計3回まで", "「既存」を除く", "REVIEW.md", "仮の判定は伝えない", "自分だけで決めない",
-                     "直さない理由", "根本原因", "この変更で古くなる記述"):
+        assert f"\n| {level} | " in risk
+    assert "最初の1回を含めて3回" in section("review.md", "## 進め方")
+
+
+def test_計画の規則の表がHookの検査を通る():
+    spec = importlib.util.spec_from_file_location("docs_guard", ROOT / "hooks" / "docs_guard.py")
+    docs_guard = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(docs_guard)
+    table = section("graph-rules.md", "## 書く").split("| タスク |")[1]
+    plan = "# x Implementation Plan\n\n## グラフ\n\n| タスク |" + table + "\n### Task 1: a\n\n### Task 2: b\n"
+    assert docs_guard.check_graph("docs/plans/x.md", plan) is None
+
+
+def test_reference_reviewのひな形とREVIEWmdに必要な項目がある():
+    headings = []
+    for name in ("reference/review-md-template.md", "REVIEW.md"):
+        text = (ROOT / name).read_text(encoding="utf-8")
+        for expected in ("失敗とは", "対象外", "上限", "根拠", "件数"):
+            assert expected in text, (name, expected)
+        assert len(text.splitlines()) <= 60, name
+        headings.append(re.findall(r"^## .+$", text, re.MULTILINE))
+        for section in re.split(r"^## ", text, flags=re.MULTILINE)[1:]:
+            title, _, body = section.partition("\n")
+            assert body.strip(), (name, title)
+    assert headings[0] == headings[1]
+    for expected in ("Claude が指示を誤読する", "危険な操作を通す", "1体につき5件まで", "- `docs/`"):
         assert expected in text, expected
-    assert "再レビューはしない" not in text
-
-
-def test_reference_git_flowの段階5にPR本文の項目がある():
-    text = (ROOT / "reference" / "git-flow.md").read_text(encoding="utf-8")
-    step5 = text.split("\n5. ")[1].split("\n6. ")[0]
-    for expected in ("review.md", "リスク", "テスト", "戻し方", "特に見てほしい点", "未確認の点"):
-        assert expected in step5, expected
