@@ -589,27 +589,58 @@ def session_start(data: dict) -> None:
         "hookEventName": "SessionStart", "additionalContext": msg}}))
 
 
-def pending_stage(d: str, allow_main: bool) -> tuple[str, list[str]] | None:
-    """促す段階（commit・push・pr）と、理由に載せる行。促すものがなければ None。"""
-    lines = status_lines(d)
-    if lines:
-        return "commit", lines
+def has_unpushed(d: str, ref: str) -> bool:
+    """ref に、どのリモートのブランチにも入っていないコミットがあるか。"""
+    return (ok(d, "rev-list", "--count", ref, "--not", "--remotes") or "0") != "0"
+
+
+def waits_push(d: str, allow_main: bool) -> bool:
+    """今のブランチに、push を促すコミットがあるか。既定ブランチは、免除（allow-main）のときだけ対象にする。"""
     branch, default = current_branch(d), default_branch(d)
-    if not (is_github(d) and branch and default):
+    return bool(is_github(d) and branch and default and (branch != default or allow_main) and has_unpushed(d, "HEAD"))
+
+
+def waits_pr(d: str) -> bool:
+    """今のブランチが push 済みで、既定ブランチにないコミットがあり、PR がないか。"""
+    gh, branch, default = shutil.which("gh"), current_branch(d), default_branch(d)
+    if not (gh and is_github(d) and branch and default and branch != default):
+        return False
+    pushed = ok(d, "rev-parse", "--verify", "-q", f"refs/remotes/origin/{branch}")
+    if not pushed or ok(d, "rev-list", "--count", f"{release_ref(d, default)}..HEAD") == "0":
+        return False
+    r = run([gh, "pr", "list", "--head", branch, "--state", "all", "--json", "number"], d)
+    try:
+        return bool(r and r[0] == 0 and json.loads(r[1]) == [])
+    except ValueError:
+        return False
+
+
+def file_of(line: str) -> str:
+    """`git status --porcelain` の行から、状態の2文字と空白を除いたファイル名。"""
+    return line[3:]
+
+
+def forget_settled(d: str, asked: dict, lines: list[str]) -> None:
+    """片付いた催促の記録を消す。push は、ほかのブランチに移ったあとでも気づけるよう、全ブランチを調べる。"""
+    files = {file_of(ln) for ln in lines}
+    asked["commit"] = [f for f in asked["commit"] if f in files]
+    asked["push"] = [b for b in asked["push"] if has_unpushed(d, f"refs/heads/{b}")]
+
+
+def next_stage(d: str, asked: dict, lines: list[str], unpushed: bool) -> tuple[str, list[str]] | None:
+    """次に促す段階（commit・push・pr）と、理由に載せる行。促すものは asked に記録する。なければ None。"""
+    done = set(asked["commit"])
+    new = [ln for ln in lines if file_of(ln) not in done]
+    if new:
+        old = [ln for ln in lines if file_of(ln) in done]
+        asked["commit"] = [file_of(ln) for ln in lines]
+        return "commit", new + old
+    branch = current_branch(d)
+    name = "push" if unpushed else "pr"
+    if branch in asked[name] or not (unpushed or waits_pr(d)):
         return None
-    ab = ahead_behind(d)
-    if (ab is None and branch != default and has_commits(d)) or (
-            ab and ab[0] > 0 and (branch != default or allow_main)):
-        return "push", []
-    gh = shutil.which("gh")
-    if ab is not None and branch != default and gh:
-        r = run([gh, "pr", "list", "--head", branch, "--state", "all", "--json", "number"], d)
-        try:
-            if r and r[0] == 0 and json.loads(r[1]) == []:
-                return "pr", []
-        except ValueError:
-            return None
-    return None
+    asked[name].append(branch)
+    return name, []
 
 
 STAGE_TEXT = {
@@ -624,26 +655,47 @@ STAGE_TEXT = {
 }
 
 
+def merged_stage(d: str, state: dict) -> tuple[str, list[str]] | None:
+    """マージ済みの作業ブランチの削除を促す段階。同じ状態で促し済みなら None。促すものは state に記録する。"""
+    number = merged_pr(d, current_branch(d), default_branch(d))
+    if not number:
+        return None
+    key = "|".join(["delete", ok(d, "rev-parse", "HEAD") or "", f"PR #{number}"])
+    digest = hashlib.sha256(key.encode("utf-8")).hexdigest()
+    if state.get("last_stop") == digest:
+        return None
+    state["last_stop"] = digest
+    return "delete", [f"PR #{number}"]
+
+
 def stop(data: dict) -> None:
-    if data.get("stop_hook_active"):
-        return
-    sid = data.get("session_id")
+    sid, active = data.get("session_id"), bool(data.get("stop_hook_active"))
     state = load_state(sid)
     d = str(data.get("cwd") or Path.cwd())
     if not is_work_tree(d):
         return
-    stage = pending_stage(d, bool(state.get("allow_main"))) if state.get("edited") else None
-    if stage is None:
-        number = merged_pr(d, current_branch(d), default_branch(d))
-        stage = ("delete", [f"PR #{number}"]) if number else None
+    stage, busy = None, False
+    if state.get("edited"):
+        # フォルダや名前の変更を1行にまとめさせず、ファイルごとに見分ける
+        status = ok(d, "status", "--porcelain", "--untracked-files=all", "--no-renames")
+        if status is None:
+            return
+        lines = status.splitlines()
+        # 記録は、リポジトリ（worktree）ごとに分ける。促したファイル（commit）と、促したブランチ（push・pr）
+        asked = state.setdefault("asked", {}).setdefault(repo_root(d), {"commit": [], "push": [], "pr": []})
+        forget_settled(d, asked, lines)  # 促された応答の中で片付くこともあるので、active でも行う
+        unpushed = waits_push(d, bool(state.get("allow_main")))
+        busy = bool(lines) or unpushed
+        if not active:
+            stage = next_stage(d, asked, lines, unpushed)
+    if not (active or stage or busy):
+        stage = merged_stage(d, state)
+    # gh を待つ間に、ほかの Hook が書いた値を消さないよう、読み直してから自分の記録だけを差し替える
+    if stage or state.get("edited"):
+        save_state(sid, {**load_state(sid), **{k: state[k] for k in ("asked", "last_stop") if k in state}})
     if stage is None:
         return
     name, lines = stage
-    digest = hashlib.sha256("|".join([name, ok(d, "rev-parse", "HEAD") or "", *lines]).encode("utf-8")).hexdigest()
-    if state.get("last_stop") == digest:
-        return
-    state["last_stop"] = digest
-    save_state(sid, state)
     shown = "\n".join("  " + ln for ln in lines[:MAX_LINES])
     if len(lines) > MAX_LINES:
         shown += f"\n  ほか {len(lines) - MAX_LINES} 件"
