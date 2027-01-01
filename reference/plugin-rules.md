@@ -8,11 +8,11 @@
 ## A. 状態・変数・依存
 
 ### A1. 状態は `${CLAUDE_PLUGIN_DATA}` に置く（必須）〔公式〕
-- 状態は `${CLAUDE_PLUGIN_DATA}` に置く。成果物は作業側に置く。
+- 状態は `${CLAUDE_PLUGIN_DATA}` に置く。成果物は、利用者の作業フォルダに置く。
 - `${CLAUDE_PLUGIN_ROOT}` は更新で入れ替わるので、実行時に何も書かない。
 
 ### A2. 変数は引数で渡す（必須）〔公式〕
-- 変数は SKILL.md と agent の本文に書き、スクリプトには引数で渡す。Bash の環境変数には入らない。
+- `${CLAUDE_PLUGIN_ROOT}` などの変数は SKILL.md と agent の本文に書き、スクリプトには引数で渡す。Bash の環境変数には入らない。
 
       <起動コマンド> "${CLAUDE_PLUGIN_ROOT}/<スクリプト>" --data "${CLAUDE_PLUGIN_DATA}" <サブコマンド>
 
@@ -23,35 +23,8 @@
 
 ### A4. `doctor` を持つ（必須）
 - 何も変更しない `doctor` サブコマンドで、依存を満たすかと現在の版を表示する。
-- 表示は、1 行 1 項目で `<印> <項目>: <内容>` の形にする。対処があれば、次の行に `  → <手順>` と書く。印は次の4つ。
-  - `[OK]`: 満たしている。
-  - `[NG]`: 必須の依存が足りない。
-  - `[任意]`: 使う機能のときだけ要る依存が足りない。
-  - `[情報]`: プラグインのバージョンと最新版の確認結果。
-- 確認する項目と順序は、次にそろえる。該当しないものは省く。項目名も、この表のとおりにする。
-
-  | 順 | 項目名 | 内容 | 条件 |
-  |---|---|---|---|
-  | 1 | `OS` | 対応 OS であること | Windows 専用のとき。それ以外の OS は `[NG]` |
-  | 2 | `実行環境` | 言語の版（Node.js・Python）が足りていること | 実行にスクリプトを使うとき |
-  | 3 | `保存先` | `${CLAUDE_PLUGIN_DATA}` に書き込めること | 状態を持つとき |
-  | 4 | 固有の依存 | 外部コマンド・MCP・ライブラリなど。項目名は依存の名前 | プラグインごと |
-  | 5 | `プラグインのバージョン` | 現在のバージョンと最新版（`[情報]`） | 常に。最後に出す |
-
-- 終了コードは、`[NG]` が 1 件でもあれば 3、なければ 0 にする。`[任意]`・`[情報]` は影響しない。
-- 出力は、項目の行と対処の行だけにする。見出し・結果のまとめ・結びの文は付けない。
-- `プラグインのバージョン` の行は、先頭を `[情報] プラグインのバージョン: v<現在>` にして、状態ごとに次の文言を続ける。`<名前>` はプラグイン名。取得できなくても、`[NG]` にはしない。
-
-  | 状態 | 続ける文言 | 対処の行 |
-  |---|---|---|
-  | 最新 | `（最新です）` | なし |
-  | GitHub の marketplace に未登録 | `（GitHub のマーケットプレイスに登録していないため、最新かは確認しません）` | なし |
-  | 最新を取得できない | `（最新のバージョンを確認できませんでした: <理由>）` | `  → ネットワークにつながっているか、github.com への通信を止めていないかを確認する` |
-  | 更新がある | `（GitHub に v<最新> があります）` | `  → /plugin marketplace update <名前> を実行する` / `  → /plugin update <名前>@<名前> を実行する` / `  → Claude Code を開き直す` |
-
-- 最新の確認は、`known_marketplaces.json` に GitHub として登録されているときだけ行う。取得先は `raw.githubusercontent.com/<repo>/HEAD/<plugin.json のパス>`。現在のバージョンは、プラグイン自身の `plugin.json` から読む。
+- 表示する項目・順序・文言・終了コードは、`plugin-doctor.md`（同じフォルダ）に従う。`doctor` を作る・変えるときに読む。
 - 呼び出し方を README に書く。
-- スクリプトにできない点検（Claude が利用可能なツール・スキルを見て判定する）は、スクリプトを持たない `skills/doctor/SKILL.md`（`disable-model-invocation: true`）に手順として書く。終了コードの規則は適用しない（表示の形式は同じにする）。
 
 ### A5. インストール方法を README に書く（必須）
 - オンライン: marketplace の登録と、install のコマンド。
@@ -137,12 +110,12 @@
 
 ### D1. plugin.json（必須）〔公式〕
 - `.claude-plugin/plugin.json` に `name`・`version`・`description`・`author.name`・`license`・`repository`・`keywords` を書く（公式の必須は `name`）。`author.name` は `<名前> contributors`。
-- version は、メタとコードで一致させ、更新を届けるときに上げる（書くと、変えるまで更新は届かない）。
+- version は、メタ（`plugin.json`）とコードで一致させ、更新を届けるときに上げる（書くと、変えるまで更新は届かない）。
 - agents・skills・commands・hooks は、`.claude-plugin/` に置かない。
 
 ### D2. リポジトリの構成（推奨）
 - 本体は `plugins/<名前>/`、`source` は `./plugins/<名前>`（`./` で始め、`..` を含めない）。tests・docs は直下に置く。
-- 直下をプラグインにするのは、tests・docs のない極小のものだけ。`source` は `"."`、E1 の代わりに `validate --strict` と目視で足りる（E1 の必須の例外）。
+- 直下をプラグインにするのは、tests・docs のない極小のものだけ。`source` は `"."`。E1 のうちテストにするのは7（`validate --strict`）だけでよく、1〜6は目視で確かめる。
 - README は直下に 1 つ。対応 OS と、アンインストールで消えるもの・残るものを書く。章は、機能 → 導入方法 → 使い方 →（設定）→ 困ったとき → ライセンスの順。前提条件の章は置かず、前提は導入方法の冒頭に書く。オフラインで入れる手順とアンインストールは、導入方法の小見出しに置く。
 - 直下に `CLAUDE.md`（コマンド・構成・守ること）を置き、git 管理に入れる。開発者向けの詳細は `docs/development.md` に書く。作業メモ（`docs/superpowers/` など）だけを `.gitignore` に入れる。
 - `.gitignore` に、`.venv/`・`__pycache__/`・`.pytest_cache/`・`.ruff_cache/`・`.superpowers/` を入れる（Python のとき）。
@@ -201,7 +174,22 @@ E1 にない項目を、レビューで目視する。
 
 ### G2. 名前（必須）〔公式〕
 - プラグイン名は kebab-case。
-- marketplace 名に、公式の「Reserved names」（`claude-code-marketplace`・`claude-code-plugins`・`claude-plugins-official`・`claude-plugins-community`・`claude-community`・`anthropic-marketplace`・`anthropic-plugins`・`agent-skills`・`anthropic-agent-skills`・`knowledge-work-plugins`・`life-sciences`・`claude-for-legal`・`claude-for-financial-services`・`financial-services-plugins`）を使わない。公式を装う名前（`official-claude-plugins`・`anthropic-tools-v2` など）も拒否される。
+- marketplace 名に、次の名前を使わない。公式の「Reserved names」で、拒否される。
+  - `claude-code-marketplace`
+  - `claude-code-plugins`
+  - `claude-plugins-official`
+  - `claude-plugins-community`
+  - `claude-community`
+  - `anthropic-marketplace`
+  - `anthropic-plugins`
+  - `agent-skills`
+  - `anthropic-agent-skills`
+  - `knowledge-work-plugins`
+  - `life-sciences`
+  - `claude-for-legal`
+  - `claude-for-financial-services`
+  - `financial-services-plugins`
+- 公式を装う名前（`official-claude-plugins`・`anthropic-tools-v2` など）も拒否される。
 
 ### G3. 依存の取得元とパス（推奨）
 - 依存は公式のレジストリから取得し、版を固定する。
