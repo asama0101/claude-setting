@@ -860,6 +860,16 @@ def test_reference_git_flowの段階5にPR本文の項目がある():
         assert expected in step5, expected
 
 
+def test_reference_git_flowにPRへのコメントと追加コミットの手順がある():
+    comment = section("git-flow.md", "## 直さなかった指摘にコメントするとき")
+    for expected in ("許可を得る", "PR に書かない指摘", "`[重要]`", "`[軽微]`", "`[既存]`", "pulls/<番号>/reviews"):
+        assert expected in comment, expected
+    added = section("git-flow.md", "## PR のあとにコミットを足したとき")
+    for expected in ("軽くても再レビューする", "合計3回まで", "PR の本文を更新する"):
+        assert expected in added, expected
+    assert "直さなかった指摘のコメント" not in (ROOT / "reference" / "review.md").read_text(encoding="utf-8")
+
+
 def test_reference_git_flowの段階6に解説の決まりがある():
     text = (ROOT / "reference" / "git-flow.md").read_text(encoding="utf-8")
     step6 = text.split("\n6. ")[1].split("\n7. ")[0]
