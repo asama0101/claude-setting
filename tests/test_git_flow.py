@@ -818,9 +818,15 @@ def test_規則が名指しする節とファイルが実在する():
 
 def test_規則は短い():
     limits = {"reference/review.md": 2500, "reference/git-flow.md": 3600, "reference/writing.md": 2000,
-              "reference/organizing.md": 1600, "rules/materials.md": 300}
+              "reference/organizing.md": 1600, "rules/materials.md": 300, "rules/deleting.md": 200}
     for name, limit in limits.items():
         assert len(rule(name)) <= limit, name
+
+
+def test_削除の決まりは_常に読まれる():
+    text = rule("rules/deleting.md")
+    assert not text.startswith("---")  # paths を付けると、対象のファイルを扱うときしか読まれない
+    assert "変数" in text and "全部書く" in text
 
 
 def test_資料の規則は常に読まれる案内から届く():

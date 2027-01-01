@@ -9,13 +9,12 @@
 
 規則の本文は reference/docs-rules.md。docs/spec・docs/adr・docs/plans のどれもないプロジェクトでは、
 B の台帳検査と C は何もしない。スキルの既定の置き場に新しい文書が残っていないかの検査（B）だけは、常に行う。
-同じフォルダの readme_guard.py から is_target と project_root を使う（readme_guard.py を消さない）。
+同じフォルダの readme_guard.py と shell_walk.py の関数を使う（どちらも消さない）。
 Hook の失敗で作業を止めないため、予期しない例外は握りつぶして正常終了する。
 """
 import json
 import os
 import re
-import shlex
 import subprocess
 import sys
 import tempfile
@@ -24,6 +23,7 @@ import time
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))  # python -I など、実行フォルダが入らない起動でも読めるように
 
 from readme_guard import is_target, project_root  # noqa: E402
+from shell_walk import walk  # noqa: E402
 
 STATE_DIR = os.path.join(tempfile.gettempdir(), "claude-docs-guard")
 STATE_TTL_SEC = 7 * 24 * 3600
@@ -53,40 +53,34 @@ REASON_C = (
 )
 
 
-def is_commit_command(command):
-    """git commit または gh pr create を実行するコマンドか。&&・||・;・| と改行で区切った各部分を見る。"""
-    for seg in re.split(r"&&|\|\||[;|\n]", command):
-        try:
-            tokens = shlex.split(seg)
-        except ValueError:
-            tokens = seg.split()
-        while tokens and re.fullmatch(r"\w+=\S*", tokens[0]):  # 環境変数の代入を読み飛ばす
-            tokens.pop(0)
-        if not tokens:
+def commit_dirs(command, cwd):
+    """git commit か gh pr create を実行するフォルダ。同じコマンドの cd と、git -C を追う。なければ空。"""
+    found = []
+    for c in walk(command, cwd):
+        if c.name not in ("git", "gh"):
             continue
-        prog = os.path.basename(tokens[0].replace("\\", "/")).lower()
-        prog = prog[:-4] if prog.endswith(".exe") else prog
-        if prog not in ("git", "gh"):
-            continue
-        with_arg = GIT_OPTS_WITH_ARG if prog == "git" else GH_OPTS_WITH_ARG
-        rest, i = [], 1
-        while i < len(tokens):
-            if tokens[i] in with_arg and not rest:
-                i += 2
-            elif tokens[i].startswith("-") and not rest:
+        with_arg = GIT_OPTS_WITH_ARG if c.name == "git" else GH_OPTS_WITH_ARG
+        # 移った先が分からないときは、最後に分かっていたフォルダを検査する
+        at, i = c.place if c.place and os.path.isdir(c.place) else c.known, 0
+        while i < len(c.args) and c.args[i].startswith("-"):
+            option, _, value = c.args[i].partition("=")
+            if option in with_arg and not value:
                 i += 1
-            else:
-                rest.append(tokens[i])
-                i += 1
-        if (prog == "git" and rest[:1] == ["commit"]) or (prog == "gh" and rest[:2] == ["pr", "create"]):
-            return True
-    return False
+                value = "".join(c.args[i:i + 1])
+            if c.name == "git" and option in ("-C", "--work-tree"):
+                to = c.locate(value, at)
+                at = to if to and os.path.isdir(to) else at
+            i += 1
+        rest = c.args[i:]
+        if (c.name == "git" and rest[:1] == ["commit"]) or (c.name == "gh" and rest[:2] == ["pr", "create"]):
+            found.append(at)
+    return list(dict.fromkeys(found))
 
 
-def repo_root(data):
+def repo_root(folder):
     """commit するリポジトリの最上位フォルダ。決められなければ None。"""
     try:
-        r = subprocess.run(["git", "-C", data.get("cwd") or os.getcwd(), "rev-parse", "--show-toplevel"],
+        r = subprocess.run(["git", "-C", folder, "rev-parse", "--show-toplevel"],
                            capture_output=True, timeout=10, check=False)
     except (OSError, subprocess.SubprocessError):
         return None
@@ -274,11 +268,12 @@ def deny(reason):
 def pre_tool(data):
     tool_input = data.get("tool_input") or {}
     if data.get("tool_name") == "Bash":
-        if is_commit_command(tool_input.get("command") or ""):
-            root = repo_root(data)
-            problems = ledger_problems(root) if root else []
+        dirs = commit_dirs(tool_input.get("command") or "", data.get("cwd") or os.getcwd())
+        for root in dict.fromkeys(filter(None, map(repo_root, dirs))):
+            problems = ledger_problems(root)
             if problems:
                 deny(DENY_LEDGER.format(items="\n".join("- " + p for p in problems[:10])))
+                break
         return
     path = tool_input.get("file_path") or tool_input.get("notebook_path")
     if not path or os.path.exists(path):  # 既存のファイルの編集は止めない（この規則の前からあるファイル）

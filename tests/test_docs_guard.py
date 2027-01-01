@@ -411,3 +411,56 @@ def test_表の中身がおかしい計画の新規作成は拒否する(run, pr
     content = TITLE + "\n## グラフ\n\n" + table(*rows) + tasks(*numbers)
     reason = denied(run("pre-tool", plan(proj, content)))
     assert reason and word in reason and "reference/graph-rules.md" in reason
+
+
+# --- commit するリポジトリが、作業フォルダと違うとき ----------------------------
+
+
+@pytest.fixture
+def other(tmp_path, git):
+    """台帳に不備がある、別のリポジトリ。"""
+    p = tmp_path / "other repo"
+    p.mkdir()
+    git(p, "init", "-b", "main")
+    write(p, "docs/spec/login.md")
+    write(p, "docs/README.md", "# docs 台帳\n")
+    return p
+
+
+@pytest.mark.parametrize("command", [
+    'cd "{d}" && git commit -m x', 'git -C "{d}" commit -m x', 'D="{d}"; cd "$D" && git commit -m x',
+    '(cd "{d}" && git commit -m x)', 'cd "{d}"\ngh pr create --title x', 'cd .. && cd "other repo" && git commit -m x',
+    'pushd "{d}" && git commit -m x', 'export D="{d}"; cd "$D" && git commit -m x',
+    'A="{d}"; D=$A; cd "$D" && git commit -m x', 'git --work-tree="{d}" commit -m x',
+    'if cd "{d}"; then git commit -m x; fi', 'cd "{d}" && ls; cd .. ; cd - && git commit -m x',
+    'git -C "{d}" commit -m x && git commit -m y', "cd \"{d}\" && git commit -F - <<'EOF'\nfix: don't\nEOF",
+    'git \\\n  -C "{d}" commit -m x',
+])
+def test_移った先のリポジトリの台帳を検査する(run, proj, other, command):
+    assert "spec/login.md" in denied(run("pre-tool", bash(proj, command.format(d=other.as_posix()))))
+
+
+@pytest.mark.skipif(sys.platform != "win32", reason="/c/ の形のパスは Windows の Git Bash だけ")
+def test_GitBashの形のパスでも移った先を検査する(run, proj, other):
+    d = other.as_posix()
+    assert "spec/login.md" in denied(run("pre-tool", bash(proj, f'cd "/{d[0].lower()}{d[2:]}" && git commit -m x')))
+
+
+@pytest.mark.parametrize("command", [
+    'cd "{d}" && git commit -m x', '(cd "{d}" && git commit -m x)', 'cd "{d}" || exit 1; git commit -m x',
+    'cd "{d}" && git add -A && git commit -m x || echo failed', 'cd "{d}" && git commit -m $(date +%s)',
+    'cd "{d}" && cd "$UNKNOWN_X"; git commit -m x',
+    'pushd "{d}" && git commit -m x', "cat > n.md <<'EOF'\ngit commit -m x\nEOF",
+    'git -C "{d}" commit -m "$(cat <<\'EOF\'\nfix: a (b)\nEOF\n)"',
+])
+def test_作業フォルダの台帳の不備で別のリポジトリのcommitを止めない(run, proj, other, command):
+    assert run("pre-tool", bash(other, command.format(d=proj.as_posix()))).out == ""
+
+
+@pytest.mark.parametrize("command", [
+    'cd "{d}" && ls; cd - && git commit -m x', "cat > n.md <<'EOF'\ncd {d}\nEOF\ngit commit -m x",
+    "# don't\ngit add .; git commit -m x", "cat > f.md <<'EOF'\ndon't\nEOF\ngit add .&&git commit -m x",
+    '(cd "{d}" && ls); git commit -m x', "echo 'a; git add .; git commit -m x", 'cd "$UNKNOWN_X"; git commit -m x',
+])
+def test_元のフォルダに戻るcommitは_元の台帳を検査する(run, proj, other, command):
+    assert "spec/login.md" in denied(run("pre-tool", bash(other, command.format(d=proj.as_posix()))))
