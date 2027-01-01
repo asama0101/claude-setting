@@ -459,7 +459,7 @@ def test_作業フォルダの台帳の不備で別のリポジトリのcommit�
 
 @pytest.mark.parametrize("command", [
     'cd "{d}" && ls; cd - && git commit -m x', "cat > n.md <<'EOF'\ncd {d}\nEOF\ngit commit -m x",
-    "# don't\ngit add .; git commit -m x", "cat > f.md <<'EOF'\ndon't\nEOF\ngit add .&&git commit -m x",
+    "# don't\ngit add .; git commit -m x", 'git add a\\ #1.txt && git commit -m x', "cat > f.md <<'EOF'\ndon't\nEOF\ngit add .&&git commit -m x",
     '(cd "{d}" && ls); git commit -m x', "echo 'a; git add .; git commit -m x", 'cd "$UNKNOWN_X"; git commit -m x',
 ])
 def test_元のフォルダに戻るcommitは_元の台帳を検査する(run, proj, other, command):

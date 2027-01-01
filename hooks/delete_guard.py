@@ -117,6 +117,8 @@ def _allowed(target: str, base: str | None, project: str, contents: bool) -> boo
 MARKS = {"(": "\ue000", ")": "\ue001", ";": "\ue002"}
 ANSI_QUOTE = re.compile(r"\$'((?:[^'\\]|\\.)*)'", re.DOTALL)
 LINE_JOIN = re.compile(r"\\\r?\n")
+FD_NUMBER = re.compile(r"\d+(?=[<>])")  # `2>` の 2。`2024 >` のように離れていれば、ただの引数
+WORD_BREAKS = {" ", "\t", "\r", "\n", ";", "&", "|", "(", "$("}
 
 
 def unmark(word: str) -> str:
@@ -136,6 +138,7 @@ def clean(text: str) -> str:
     while i < len(text):
         c, top = text[i], quotes[-1] if quotes else ""
         size = 1
+        begins = not out or out[-1] in WORD_BREAKS  # 語の先頭か。`\ ` の後ろは、語の続き
         if top == "'":
             if c == "'":
                 quotes.pop()
@@ -165,7 +168,11 @@ def clean(text: str) -> str:
             quotes.append("(")
         elif c == ")" and top == "(":
             quotes.pop()
-        elif c == "#" and top != '"' and (i == 0 or text[i - 1] in " \t\r\n;&|("):
+        elif begins and top != '"' and (number := FD_NUMBER.match(text, i)):
+            out.append(" ")  # 前後の記号がつながって、別の記号にならないように
+            i = number.end()
+            continue
+        elif c == "#" and top != '"' and begins:
             i = text.find("\n", i)
             if i < 0:
                 break
@@ -175,8 +182,8 @@ def clean(text: str) -> str:
     return "".join(out)
 
 
-def _segments(command: str):
-    """コマンドを (語の並び, かっこの増減) に分ける。"""
+def _segments(command: str, tidy: bool):
+    """コマンドを (語の並び, かっこの増減) に分ける。tidy は、clean() で整えた後なら True。"""
     lex = shlex.shlex(command, posix=True, punctuation_chars="();<>|&\n")
     lex.whitespace, lex.whitespace_split, lex.commenters = " \t\r", True, ""
     words, redirect = [], False
@@ -184,7 +191,7 @@ def _segments(command: str):
         if token and set(token) <= set("();<>|&\n"):
             if "<" in token or ">" in token:
                 redirect = True
-                if words and words[-1].isdigit():
+                if not tidy and words and words[-1].isdigit():
                     words.pop()
                 continue
             yield words, 0
@@ -254,7 +261,7 @@ def _check(command: str, cwd: str | None, project: str, tidy: bool) -> str | Non
             return reason
     command = re.sub(r"`[^`]*`", "$SUB", command)
     try:
-        segments = list(_segments(command))
+        segments = list(_segments(command, tidy))
     except ValueError:
         return REASON + command if MENTIONS_DELETE.search(command) else None
 

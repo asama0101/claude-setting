@@ -102,7 +102,9 @@ class Overwrites:
             self.written.add(key)
             if os.path.isdir(src):
                 self.moved.append((key, src))
-            if c.name == "mv" and not safe:
+            # 自分の中へは移せず、元の場所に残る
+            itself = _below(target, src) is not None
+            if c.name == "mv" and not safe and not itself:
                 self.vacated.add(os.path.normcase(src))
                 self.written.discard(os.path.normcase(src))
         if safe:
@@ -220,10 +222,13 @@ def find(command: str, cwd: str) -> list[str]:
                 state.vacated.clear()
             shown = " ".join([c.name, *c.args])
             if c.name == "rm":
+                folders = any(re.match(r"-\w*[rR]|--recursive$", a) for a in c.args)
+                gone = state.removed if c.certain else state.vacated
                 for a in c.args:
                     if not a.startswith("-"):
-                        gone = state.removed if c.certain else state.vacated
-                        gone.update(map(os.path.normcase, c.paths(a) or []))
+                        # -r がなければ、フォルダの rm は失敗して残る
+                        paths = [p for p in c.paths(a) or [] if folders or not os.path.isdir(p)]
+                        gone.update(map(os.path.normcase, paths))
             elif c.name in ("powershell", "pwsh", "cmd"):
                 if WINDOWS.search(" " + " ".join(c.args)):
                     asks.append(shown)

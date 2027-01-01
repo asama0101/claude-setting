@@ -1,5 +1,6 @@
 """delete_guard: プロジェクトとスクラッチパッドの外への削除を拒否する。"""
 
+import io
 import json
 import shutil
 import subprocess
@@ -70,6 +71,11 @@ def test_中の削除と削除でないコマンドは通す(project, command):
         "echo $(rm -rf ~)",
         "echo `rm -rf ~`",
         "rm 'unclosed",
+        "rm -rf .*",
+        "rm -rf */.git",
+        "rm -rf build/*/../../../x",
+        "cd .. && rm 2024 >/dev/null",
+        "echo a;2>log rm -rf \\\n/c/x",
         "rm -rf \\\n  ~/Documents",
         "ls # memo \\\nrm /c/x",
         "env -u X rm -rf ~",
@@ -144,6 +150,15 @@ def papers(project):
     [
         "mv new.txt old.txt",
         "mv -f new.txt old.txt",
+        "echo a&2>log mv new.txt old.txt",
+        "mv new.txt old.txt 2>/dev/null",
+        "mv new.txt old.txt 2>&1 | tail -1",
+        "mv * sub/",
+        "mv sub new.txt sub/",
+        "mkdir 2024; mv old.txt 2024/new.txt; mv new.txt 2024 >/dev/null",
+        "mv new\\ #1.txt old.txt",
+        "rm sub; cp new.txt sub/",
+        'mv new.txt "ol"d.txt\'',
         "cp new.txt old.txt",
         "cp -p -- new.txt old.txt",
         "mv new.txt sub",
@@ -342,3 +357,29 @@ def test_hookとして確認を返し_拒否する削除を優先する(papers, 
     out = json.loads(result.stdout)["hookSpecificOutput"]
     assert out["permissionDecision"] == decision
     assert decision == "deny" or "old.txt" in out["permissionDecisionReason"]
+
+
+def test_ホームを開いているときは_中の削除も拒否する():
+    home = str(Path.home())
+    assert delete_guard.check("rm -rf ./Documents", home, home)
+
+
+@pytest.mark.parametrize(
+    "module, name, command, decision",
+    [
+        (delete_guard, "check", "rm -rf build", "deny"),
+        (overwrite_guard, "find", "mv new.txt renamed.txt", "ask"),
+    ],
+)
+def test_判定が例外で落ちても_黙って通さない(
+    papers, monkeypatch, capsys, module, name, command, decision
+):
+    def broken(*_):
+        raise RuntimeError("x")
+
+    data = {"tool_name": "Bash", "tool_input": {"command": command}, "cwd": str(papers)}
+    monkeypatch.setattr(module, name, broken)
+    monkeypatch.setattr(sys, "stdin", io.TextIOWrapper(io.BytesIO(json.dumps(data).encode())))
+    delete_guard.main()
+    out = json.loads(capsys.readouterr().out)["hookSpecificOutput"]
+    assert out["permissionDecision"] == decision

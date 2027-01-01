@@ -3,7 +3,7 @@
 ## 失敗とは
 
 - Claude が指示を誤読する（`global-CLAUDE.md`・`reference/`・`rules/`・`.claude/skills/` は、Claude への指示文）
-  - 同じ決まりを書いた文書が食い違う（例: PR の本文の項目が、`reference/review.md` と `reference/git-flow.md` の両方にある）
+  - 同じ決まりを書いた文書が食い違う（例: 秘密情報を PR に書かない決まりが、`reference/review.md` と `reference/git-flow.md` の両方にある）
   - 条件の表や箇条書きに当てはまらない場面があり、扱いが決まらない
   - `global-CLAUDE.md` の「作業の前に読むファイル」の表や、`rules/` の `paths` が合わず、読むべき規則が読まれない
   - install の手順（`.claude/skills/install/SKILL.md`）を誤読して、確認の前に `~/.claude` を上書きする

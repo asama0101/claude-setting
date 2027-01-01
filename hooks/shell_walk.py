@@ -140,8 +140,6 @@ def walk(
             continue
         if "<" in token or ">" in token:
             redirect = True
-            if words and words[-1].isdigit():
-                words.pop()
             continue
         redirect = False
         if token == "\n" and not words:

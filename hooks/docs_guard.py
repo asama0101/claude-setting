@@ -23,7 +23,6 @@ import time
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))  # python -I など、実行フォルダが入らない起動でも読めるように
 
 from readme_guard import is_target, project_root  # noqa: E402
-from shell_walk import walk  # noqa: E402
 
 STATE_DIR = os.path.join(tempfile.gettempdir(), "claude-docs-guard")
 STATE_TTL_SEC = 7 * 24 * 3600
@@ -56,6 +55,8 @@ REASON_C = (
 def commit_dirs(command, cwd):
     """git commit か gh pr create を実行するフォルダ。同じコマンドの cd と、git -C を追う。なければ空。"""
     found = []
+    from shell_walk import walk  # これが読めなくても、置き場とグラフの検査は続けられるように
+
     for c in walk(command, cwd):
         if c.name not in ("git", "gh"):
             continue
