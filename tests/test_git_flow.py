@@ -650,6 +650,235 @@ def test_stop_github以外のリモートではマージ済みの促しを出さ
     assert stop(hook, repo, "s1").out == ""
 
 
+def start_work(repo, git, branch="feat/x"):
+    """作業ブランチを切り、push していないコミットを1つ作る。"""
+    git(repo.path, "switch", "-c", branch)
+    git(repo.path, "commit", "--allow-empty", "-m", "feat: x")
+
+
+def test_stop_pushを断ったあとはコミットを重ねても促さない(repo, hook, git):
+    start_work(repo, git)
+    mark_edit(hook, repo, "s1")
+    assert "push" in stop(hook, repo, "s1").json["reason"]
+    for n in range(3):
+        git(repo.path, "commit", "--allow-empty", "-m", f"feat: {n}")
+        assert stop(hook, repo, "s1").out == ""
+
+
+@pytest.mark.parametrize("active", [False, True], ids=["次の応答でpush", "促された応答の中でpush"])
+def test_stop_pushが済んだあとの新しいコミットは_もう1回促す(active, repo, hook, git, env):
+    env["FAKE_GH_PR_LIST"] = json.dumps([{"number": 1}])
+    start_work(repo, git)
+    mark_edit(hook, repo, "s1")
+    assert "push" in stop(hook, repo, "s1").json["reason"]
+    git(repo.path, "push", "-u", "origin", "feat/x")
+    assert stop(hook, repo, "s1", stop_hook_active=active).out == ""
+    git(repo.path, "commit", "--allow-empty", "-m", "feat: y")
+    assert "push" in stop(hook, repo, "s1").json["reason"]
+
+
+def test_stop_未コミットが残っていてもpushの完了に気づく(repo, hook, git):
+    start_work(repo, git)
+    mark_edit(hook, repo, "s1")
+    assert "push" in stop(hook, repo, "s1").json["reason"]
+    git(repo.path, "push", "-u", "origin", "feat/x")
+    (repo.path / "new.txt").write_text("x", encoding="utf-8")
+    assert "コミット" in stop(hook, repo, "s1").json["reason"]
+    git(repo.path, "add", "new.txt")
+    git(repo.path, "commit", "-m", "feat: y")
+    assert "まだ push していない" in stop(hook, repo, "s1").json["reason"]
+
+
+def test_stop_残すと決めたファイルは促し直さず_新しいファイルは全件を載せて促す(repo, hook, git):
+    start_work(repo, git)
+    (repo.path / "a.md").write_text("x", encoding="utf-8")
+    mark_edit(hook, repo, "s1")
+    assert "a.md" in stop(hook, repo, "s1").json["reason"]
+    (repo.path / "b.py").write_text("x", encoding="utf-8")
+    reason = stop(hook, repo, "s1").json["reason"]
+    assert "2 件" in reason
+    assert "a.md" in reason
+    assert "b.py" in reason
+    git(repo.path, "add", "b.py")
+    git(repo.path, "commit", "-m", "feat: b")
+    assert "まだ push していない" in stop(hook, repo, "s1").json["reason"]  # a.md は促さず、push へ進む
+    assert stop(hook, repo, "s1").out == ""
+
+
+def test_stop_ステージしただけでは促し直さない(repo, hook, git):
+    (repo.path / "README.md").write_text("# 変更\n", encoding="utf-8")
+    mark_edit(hook, repo, "s1")
+    assert "コミット" in stop(hook, repo, "s1").json["reason"]
+    git(repo.path, "add", "README.md")
+    assert stop(hook, repo, "s1").out == ""
+
+
+def test_stop_コミットしたファイルをまた変えたら_もう1回促す(repo, hook, git):
+    readme = repo.path / "README.md"
+    readme.write_text("# 変更1\n", encoding="utf-8")
+    mark_edit(hook, repo, "s1")
+    assert "コミット" in stop(hook, repo, "s1").json["reason"]
+    git(repo.path, "commit", "-am", "docs: 1")
+    assert stop(hook, repo, "s1").out == ""
+    readme.write_text("# 変更2\n", encoding="utf-8")
+    assert "コミット" in stop(hook, repo, "s1").json["reason"]
+
+
+def test_stop_別のブランチではpushをもう1回促す(repo, hook, git):
+    start_work(repo, git)
+    mark_edit(hook, repo, "s1")
+    assert "push" in stop(hook, repo, "s1").json["reason"]
+    start_work(repo, git, "feat/y")
+    assert "push" in stop(hook, repo, "s1").json["reason"]
+    git(repo.path, "switch", "feat/x")
+    assert stop(hook, repo, "s1").out == ""
+
+
+def test_stop_prを断ったあとはpushを重ねても促さない(repo, hook, git, env):
+    env["FAKE_GH_PR_LIST"] = "[]"
+    start_work(repo, git)
+    git(repo.path, "push", "-u", "origin", "feat/x")
+    mark_edit(hook, repo, "s1")
+    assert "PR" in stop(hook, repo, "s1").json["reason"]
+    git(repo.path, "commit", "--allow-empty", "-m", "feat: y")
+    git(repo.path, "push")
+    assert stop(hook, repo, "s1").out == ""
+
+
+def test_stop_古い形式の状態のファイルでも促す(repo, hook, env):
+    (repo.path / "README.md").write_text("# 変更\n", encoding="utf-8")
+    mark_edit(hook, repo, "s1")
+    path = Path(env["TEMP"]) / "claude-git-flow" / "s1.json"
+    assert path.exists()
+    path.write_text(json.dumps({"edited": True, "last_stop": "0" * 64}), encoding="utf-8")
+    assert "コミット" in stop(hook, repo, "s1").json["reason"]
+
+
+@pytest.mark.parametrize("start", [(), ("origin/main",)], ids=["上流なし", "上流がmain"])
+def test_stop_コミットのないブランチではpushもprも促さず_コミット後に促す(start, repo, hook, git, env):
+    env["FAKE_GH_PR_LIST"] = "[]"
+    git(repo.path, "switch", "-c", "feat/x", *start)
+    (repo.path / "README.md").write_text("# 変更\n", encoding="utf-8")
+    mark_edit(hook, repo, "s1")
+    assert "コミット" in stop(hook, repo, "s1").json["reason"]
+    assert stop(hook, repo, "s1").out == ""
+    git(repo.path, "commit", "-am", "docs: x")
+    assert "まだ push していない" in stop(hook, repo, "s1").json["reason"]
+    git(repo.path, "push", "-u", "origin", "feat/x")
+    assert "PR がありません" in stop(hook, repo, "s1").json["reason"]
+
+
+def test_stop_別のリポジトリでは同じ名前のファイルとブランチでも促す(make_repo, hook, git):
+    first, second = make_repo("a"), make_repo("b")
+    for r in (first, second):
+        start_work(r, git)
+        (r.path / "n.txt").write_text("x", encoding="utf-8")
+        mark_edit(hook, r, "s1")
+        assert "コミット" in stop(hook, r, "s1").json["reason"]
+        assert "push" in stop(hook, r, "s1").json["reason"]
+    assert stop(hook, first, "s1").out == ""
+
+
+def test_stop_促したあと別のブランチに移ってもpushの完了に気づく(repo, hook, git):
+    start_work(repo, git)
+    mark_edit(hook, repo, "s1")
+    assert "push" in stop(hook, repo, "s1").json["reason"]
+    git(repo.path, "push", "-u", "origin", "feat/x")
+    git(repo.path, "switch", "main")
+    assert stop(hook, repo, "s1").out == ""
+    git(repo.path, "switch", "feat/x")
+    git(repo.path, "commit", "--allow-empty", "-m", "feat: y")
+    assert "push" in stop(hook, repo, "s1").json["reason"]
+
+
+def test_stop_未追跡フォルダに足したファイルも促し_ステージだけでは促し直さない(repo, hook, git):
+    folder = repo.path / "new"
+    folder.mkdir()
+    (folder / "a.py").write_text("x", encoding="utf-8")
+    mark_edit(hook, repo, "s1")
+    assert "new/a.py" in stop(hook, repo, "s1").json["reason"]
+    (folder / "b.py").write_text("x", encoding="utf-8")
+    assert "new/b.py" in stop(hook, repo, "s1").json["reason"]
+    git(repo.path, "add", "-A")
+    assert stop(hook, repo, "s1").out == ""
+
+
+def test_stop_名前の変更をステージしただけでは促し直さない(repo, hook, git):
+    (repo.path / "README.md").rename(repo.path / "R2.md")
+    mark_edit(hook, repo, "s1")
+    assert "コミット" in stop(hook, repo, "s1").json["reason"]
+    git(repo.path, "add", "-A")
+    assert stop(hook, repo, "s1").out == ""
+
+
+def test_stop_新しいファイルを先頭に並べる(repo, hook):
+    for n in range(12):
+        (repo.path / f"a{n:02}.txt").write_text("x", encoding="utf-8")
+    mark_edit(hook, repo, "s1")
+    assert "12 件" in stop(hook, repo, "s1").json["reason"]
+    (repo.path / "z_new.py").write_text("x", encoding="utf-8")
+    reason = stop(hook, repo, "s1").json["reason"]
+    assert "13 件" in reason
+    assert "z_new.py" in reason
+
+
+def test_stop_pushを断ったあとはprも促さない(repo, hook, git, env):
+    env["FAKE_GH_PR_LIST"] = "[]"
+    start_work(repo, git)
+    git(repo.path, "push", "-u", "origin", "feat/x")
+    git(repo.path, "commit", "--allow-empty", "-m", "feat: y")
+    mark_edit(hook, repo, "s1")
+    assert "まだ push していない" in stop(hook, repo, "s1").json["reason"]
+    assert stop(hook, repo, "s1").out == ""
+
+
+def test_stop_促し済みの未コミットが残る間はブランチの削除を促さない(repo, hook, git, env):
+    merged_branch(repo, git, env)
+    (repo.path / "keep.md").write_text("x", encoding="utf-8")
+    mark_edit(hook, repo, "s1")
+    assert "コミット" in stop(hook, repo, "s1").json["reason"]
+    assert stop(hook, repo, "s1").out == ""
+    (repo.path / "keep.md").unlink()
+    assert "マージ済み" in stop(hook, repo, "s1").json["reason"]
+
+
+def test_stop_既定ブランチが分からなければprを促さない(repo, hook, git, env):
+    env["FAKE_GH_PR_LIST"] = "[]"
+    git(repo.path, "switch", "-c", "develop")
+    git(repo.path, "push", "-u", "origin", "develop")
+    git(repo.path, "branch", "-D", "main")
+    git(repo.path, "remote", "set-head", "origin", "--delete")
+    mark_edit(hook, repo, "s1")
+    assert stop(hook, repo, "s1").out == ""
+
+
+def test_stop_git_statusが失敗しても記録を消さない(repo, hook, git):
+    (repo.path / "README.md").write_text("# 変更\n", encoding="utf-8")
+    mark_edit(hook, repo, "s1")
+    assert "コミット" in stop(hook, repo, "s1").json["reason"]
+    index = repo.path / ".git" / "index"
+    saved = index.read_bytes()
+    index.write_bytes(b"broken")
+    assert stop(hook, repo, "s1").out == ""
+    index.write_bytes(saved)
+    assert stop(hook, repo, "s1").out == ""
+
+
+def test_stop_ghを待つ間にほかのhookが書いた値を消さない(repo, hook, git, env, tmp_path):
+    start_work(repo, git)
+    git(repo.path, "push", "-u", "origin", "feat/x")
+    mark_edit(hook, repo, "s1")
+    path = Path(env["TEMP"]) / "claude-git-flow" / "s1.json"
+    (tmp_path / "bin" / "fake_gh.py").write_text(
+        "import json, pathlib\n"
+        f"p = pathlib.Path({str(path)!r})\n"
+        "p.write_text(json.dumps({**json.loads(p.read_text()), 'allow_main': True}))\n"
+        "print('[]')\n", encoding="utf-8")
+    assert "PR" in stop(hook, repo, "s1").json["reason"]
+    assert json.loads(path.read_text(encoding="utf-8"))["allow_main"] is True
+    assert stop(hook, repo, "s1").out == ""
+
+
 # --- 版の決め方 -------------------------------------------------------------
 
 
