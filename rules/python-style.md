@@ -3,23 +3,19 @@ paths:
   - "**/*.py"
 ---
 
-# Python の書き方の規則
+# Python の書き方
 
-Python のコードを書く、または変更するときに従う規則。PEP 8・PEP 257・PEP 484 などの型ヒント・ruff の既定に従う。ここには、標準が定めないプロジェクトの決定だけを書く。
+標準（PEP 8、型ヒント、ruff の既定）に従う。ここには、標準にない決定だけを書く。今あるコードは一度に直さず、変更するファイルだけを合わせる。
 
-- 次は、ここに重ねて書かない。
-  - テスト: `~/.claude/rules/python-testing.md`
-  - venv: `~/.claude/rules/python-venv.md`
-- 既存のコードには、新規と変更したファイルから適用する。一括で直さない。
-- 使い捨てのスクリプト（1回だけ使い、Git で管理しない）では、2-1 だけを守る。設定ファイルは作らない。
+使い捨てのスクリプト（1回だけ使い、Git に入れない）で守るのは、次の `encoding` の1つだけ。標準ライブラリで足りれば、venv も設定ファイルも作らない。
 
-## 1. 道具
+- **`encoding="utf-8"` を書く。** Windows の既定は cp932 で、日本語が化けるため。
+- **venv を使う。** リポジトリの直下に `.venv` を作り、`.gitignore` に入れる。PC 全体の Python を変えないため。
+- **ruff（書式と誤りの検査）を通す。** `ruff check` と `ruff format --check`。設定は `pyproject.toml` の1か所に置き、規則を外すときは理由を書く。
+- **`requires-python` を書く。** ruff が、使える書き方をここから決めるため。
+- **改行は LF にする。** `.gitattributes` に `* text=auto eol=lf` を書く。混ざると、1文字の変更でも全行が変わったように見えるため。
 
-### 1-1. ruff で lint と整形をそろえる（必須）
-
-- **規則**: `ruff check` と `ruff format --check` が通ること。設定は `pyproject.toml` に 1 か所だけ置く。
-- ルールを外す（`ignore`）ときは、理由をコメントに書く。
-- **設定**: 次を既定とする。
+`pyproject.toml` に書く ruff の設定:
 
 ```toml
 [tool.ruff.lint]
@@ -28,33 +24,7 @@ extend-select = ["PLW1514"]  # open の encoding 省略（preview のルール�
 preview = true
 explicit-preview-rules = true  # コードを指定した preview のルールだけ有効にする
 
+# テストでは、assert、ダミーの秘密情報、外部コマンドの実行を許す
 [tool.ruff.lint.per-file-ignores]
 "tests/**" = ["S101", "S105", "S106", "S108", "S603", "S607"]
 ```
-
-- **理由**: 書き方の議論を道具に任せる。〔機械: `ruff check` と `ruff format --check`〕
-
-### 1-2. 対象の Python の版を書く（必須）
-
-- **規則**: `pyproject.toml` に `requires-python` を書く（PEP 621）。
-- **理由**: ruff の `UP` が、`requires-python` から書き換え先の版を決める。〔機械: `requires-python` の存在〕
-
-## 2. Windows での書き方
-
-### 2-1. ファイルの文字コードを明示する（必須）
-
-- **規則**: テキストの読み書きは `encoding="utf-8"` を明示する。
-- **理由**: Windows の既定（cp932）に依存すると、日本語の読み書きが環境で変わる。〔機械: ruff の `PLW1514`〕
-
-### 2-2. 改行は LF に固定する（必須）
-
-- **規則**: リポジトリに `.gitattributes`（`* text=auto eol=lf`）を置く。
-- **理由**: CRLF が混ざると、差分が全行になる。〔機械: `git diff --check`・`.gitattributes` の存在〕
-
-## 出典
-
-- PEP 8: <https://peps.python.org/pep-0008/>
-- PEP 257: <https://peps.python.org/pep-0257/>
-- PEP 484: <https://peps.python.org/pep-0484/>
-- PEP 621: <https://peps.python.org/pep-0621/>
-- ruff の設定: <https://docs.astral.sh/ruff/settings/>
