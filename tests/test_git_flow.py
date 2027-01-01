@@ -823,12 +823,14 @@ def test_reference_reviewにリスクと再レビューの決まりがある():
 
 def test_reference_reviewに資料のときの決まりがある():
     body = section("review.md", "### 資料のとき")
-    for phrase in ("数字と出典", "見た目", "通読", "照合できないものは、指摘にする", "全体の順2"):
+    for phrase in ("数字と出典", "見た目", "通読", "照合できないものは、指摘にする", "全体の順2",
+                   "一目の確認", "図解の確認", "図の数では決めない"):
         assert phrase in body, phrase
     assert "| 判断を仰ぐ資料" in section("review.md", "### 迷いやすい例")
     assert "順2は、資料でも行う" in section("review.md", "### 確かめること")
     assert "読み手と、読む目的" in section("review-prompts.md", "## 共通")
-    assert "## 通読する体" in (ROOT / "reference" / "review-prompts.md").read_text(encoding="utf-8")
+    assert "何を言いたいか" in section("review-prompts.md", "## 通読する体")
+    assert "図、グラフ、表にすれば早く伝わる" in section("review-prompts.md", "## 探す役")
 
 
 def test_reference_reviewに安全の決まりがある():
