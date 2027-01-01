@@ -11,6 +11,7 @@ Python のコードを書く、または変更するときに従う規則。PEP 
   - テスト: `~/.claude/rules/python-testing.md`
   - venv: `~/.claude/rules/python-venv.md`
 - 既存のコードには、新規と変更したファイルから適用する。一括で直さない。
+- 使い捨てのスクリプト（1回だけ使い、Git で管理しない）では、2-1 だけを守る。設定ファイルは作らない。
 
 ## 1. 道具
 
@@ -49,13 +50,6 @@ explicit-preview-rules = true  # コードを指定した preview のルール�
 
 - **規則**: リポジトリに `.gitattributes`（`* text=auto eol=lf`）を置く。
 - **理由**: CRLF が混ざると、差分が全行になる。〔機械: `git diff --check`・`.gitattributes` の存在〕
-
-## 3. チェックリスト
-
-- [ ] 1-1 `ruff check` と `ruff format --check` が通る〔機械〕
-- [ ] 1-2 `requires-python` を書いている〔機械〕
-- [ ] 2-1 `encoding="utf-8"` を明示している〔機械〕
-- [ ] 2-2 `.gitattributes` があり、`git diff --check` が通る〔機械〕
 
 ## 出典
 

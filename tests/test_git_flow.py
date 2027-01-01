@@ -821,6 +821,35 @@ def test_reference_reviewにリスクと再レビューの決まりがある():
     assert "| Critical・High（既存・未確認を除く） | 聞かずに直す |" in section("review.md", "## PR を作る前のレビュー")
 
 
+def test_reference_reviewにいつレビューするかの表がある():
+    table = section("review.md", "## いつレビューするか")
+    assert "最初に当てはまる行に従う" in table
+    assert table.index("| 誤字、リンク、") < table.index("| PR を作る |")
+    for scene in ("レビューを頼まれた", "満たさなければ、次の行へ", "グラフのある実装計画を実行している", "PR を作ったあとにコミットを足した", "資料を仕上げた"):
+        assert scene in table, scene
+
+
+def test_reference_reviewで自己確認で済む変更を絞っている():
+    light = section("review.md", "## 自己確認で済む変更")
+    for expected in ("リスクが高でない", "迷えば、ふつうにレビューする", "Critical か High の指摘を直したものではない",
+                     "外から使われる名前", "ダウンロード・実行・通信に使う URL", "すべて合格すること",
+                     "ユーザーが読む範囲は変わらない", "自己確認だけ（レビュー役なし）"):
+        assert expected in light, expected
+    again = section("review.md", "## 直すときと再レビュー")
+    assert again.index("| Critical か High | する |") < again.index("| 「自己確認で済む変更」だけ | しない。")
+
+
+def test_reference_git_flowの返信は先に許可を得る():
+    reply = section("git-flow.md", "## レビューの指摘に対応するとき")
+    assert "先に許可を得る" in reply
+    assert reply.index("先に許可を得る") < reply.index("/replies")
+
+
+def test_rulesのPythonは使い捨てのスクリプトを除く():
+    for name in ("python-style.md", "python-venv.md"):
+        assert "使い捨てのスクリプト" in (ROOT / "rules" / name).read_text(encoding="utf-8"), name
+
+
 def test_reference_reviewに資料のときの決まりがある():
     body = section("review.md", "### 資料のとき")
     for phrase in ("数字と出典", "見た目", "通読", "照合できないものは、指摘にする", "全体の順2",
@@ -864,7 +893,7 @@ def test_reference_git_flowではレビューと秘密情報の確認をpushよ�
         assert expected in step4, expected
     step5 = text.split("\n5. ")[1].split("\n6. ")[0]
     assert "段階4のレビューが済んでいなければ、先に行う" in step5
-    assert "push する" in section("git-flow.md", "## PR のあとにコミットを足したとき").split("再レビューする")[1]
+    assert "push する" in section("git-flow.md", "## PR のあとにコミットを足したとき").split("「直すときと再レビュー」")[1]
 
 
 def test_reference_git_flowの段階5にPR本文の項目がある():
@@ -879,7 +908,7 @@ def test_reference_git_flowにPRへのコメントと追加コミットの手順
     for expected in ("許可を得る", "PR に書かない指摘", "`[重要]`", "`[軽微]`", "`[既存]`", "pulls/<番号>/reviews"):
         assert expected in comment, expected
     added = section("git-flow.md", "## PR のあとにコミットを足したとき")
-    for expected in ("軽くても再レビューする", "合計3回まで", "PR の本文を更新する"):
+    for expected in ("再レビューするかは、3の表で決める", "合計3回まで", "PR の本文を更新する"):
         assert expected in added, expected
     assert "直さなかった指摘のコメント" not in (ROOT / "reference" / "review.md").read_text(encoding="utf-8")
 
