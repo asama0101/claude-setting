@@ -811,9 +811,26 @@ def test_reference_reviewにリスクと再レビューの決まりがある():
         "| それ以外 | 「成立しない」 | 却下する |",
     ):
         assert row in text.splitlines(), row
-    assert "PR の本文にもコメントにも書かず" in text
+    assert "PR の本文にもコメントにも書かず、件数にも含めない" in text
     for removed in ("再レビューはしない", "約100行", "自分だけで決めない"):
         assert removed not in text, removed
+
+
+def test_reference_reviewに安全の決まりがある():
+    text = (ROOT / "reference" / "review.md").read_text(encoding="utf-8")
+    sections = {
+        "## 確かめる": ("自分かユーザーが書いたものでない変更は", "危険がないと確かめるまで、実行しない",
+                     "秘密情報と個人情報", "除けないものは PR に書かず"),
+        "### 探す役と投票役に共通の依頼": ("対象を変えない", "push・投稿・install・外部に影響する操作・戻せない操作はしない",
+                                "一時フォルダの写し", "「実行してよい条件」を守る"),
+        "### 1. 指摘を探す": ("共通の項目",),
+        "### 2. 投票で確かめる": ("共通の項目", "Critical か High とした指摘、秘密情報に関わる指摘、安全上の問題は、取り下げさせない",
+                           "足せなくても投票にかける"),
+    }
+    for heading, expected in sections.items():
+        body = re.split(r"^#{2,3} ", text.split(f"\n{heading}\n")[1], flags=re.MULTILINE)[0]
+        for phrase in expected:
+            assert phrase in body, (heading, phrase)
 
 
 def test_reference_git_flowの段階5にPR本文の項目がある():
