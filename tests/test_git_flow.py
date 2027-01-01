@@ -791,48 +791,54 @@ def test_reference_git_flowに必要な内容がある():
         assert expected in text, expected
 
 
+def section(name, heading):
+    """reference/ の文書から、見出しの直下（次の見出しの前まで）を返す。"""
+    text = (ROOT / "reference" / name).read_text(encoding="utf-8")
+    return re.split(r"^#{2,3} ", text.split(f"\n{heading}\n")[1], flags=re.MULTILINE)[0]
+
+
 def test_reference_reviewにリスクと再レビューの決まりがある():
-    text = (ROOT / "reference" / "review.md").read_text(encoding="utf-8")
-    risk = text.split("## リスクの判定")[1].split("\n## ")[0]
-    for level in ("高", "中", "低"):
-        assert re.search(rf"^\| {level} \|", risk, re.MULTILINE), level
-    for expected in ("合計3回まで", "「既存」を除く", "REVIEW.md", "仮の判定は伝えない",
-                     "直さない理由", "根本原因", "この変更で古くなる記述", "投票役", "2体以上", "リポジトリ全体",
-                     "review-md-template.md", "件数", "/simplify", "デザインの指針"):
-        assert expected in text, expected
-    for heading in ("## 確かめる", "## REVIEW.md", "### 2. 投票で確かめる"):
-        assert re.search(rf"^{re.escape(heading)}$", text, re.MULTILINE), heading
-    for row in (
-        "| 低 | 2体: 目的・正しさ（観点1〜4）／それ以外（5〜14） | 1体 |",
-        "| 中 | 3体: 目的・正しさ（観点1〜4）／使う側（6〜9）／リスク・制約（5・10〜14） | 3体 |",
-        "| 高 | 中の3体と、反証役1体 | 3体 |",
-        "| 「成立する」が2体以上 | 「成立する」 | 採る |",
-        "| 「確かめられない」が2体以上 | 「確かめられない」 | 採らずに「未確認」とする |",
-        "| それ以外 | 「成立しない」 | 却下する |",
-    ):
-        assert row in text.splitlines(), row
-    assert "PR の本文にもコメントにも書かず、件数にも含めない" in text
-    for removed in ("再レビューはしない", "約100行", "自分だけで決めない"):
-        assert removed not in text, removed
+    rows = {
+        "## リスクの判定": ("| 高 | ", "| 中 | ", "| 低 | "),
+        "## レビューの手順": (
+            "| 低 | 2体: 目的・正しさ（観点1〜4）／それ以外（5〜14） | 1体 |",
+            "| 中 | 3体: 目的・正しさ（観点1〜4）／使う側（6〜9）／リスク・制約（5・10〜14） | 3体 |",
+            "| 高 | 中の3体と、反証役1体 | 3体 |",
+        ),
+        "### 2. 投票で確かめる": (
+            "| 「成立する」が2体以上 | 「成立する」 | 採る |",
+            "| 「確かめられない」が2体以上 | 「確かめられない」 | 「未確認」とする |",
+            "| それ以外 | 「成立しない」 | 却下する |",
+        ),
+    }
+    for heading, expected in rows.items():
+        for row in expected:
+            assert f"\n{row}" in section("review.md", heading), (heading, row)
+    assert "仮の判定は、探す役に伝えない" in section("review.md", "### リスクの判定が食い違うとき")
+    assert "合計3回まで" in section("review.md", "## 直すときと再レビュー")
+    assert "review-md-template.md" in section("review.md", "## REVIEW.md")
+    assert "再レビューでも、変更前（分岐元）の版に従う" in section("review.md", "## REVIEW.md")
+    assert "| Critical・High（既存・未確認を除く） | 聞かずに直す |" in section("review.md", "## PR を作る前のレビュー")
 
 
 def test_reference_reviewに安全の決まりがある():
-    text = (ROOT / "reference" / "review.md").read_text(encoding="utf-8")
     sections = {
-        "## 確かめる": ("自分かユーザーが書いたものでないコードは、変更でも全体でも", "危険がないと確かめるまで、実行しない",
-                     "戻せない操作は、管理役も実行しない", "書き込む先と削除する先をすべて、一時フォルダの写しか、テスト用のデータに向けて試す。向けられないときは、実行しない",
-                     "指摘を直したあとや、コミットを足したあとの確認でも同じ",
-                     "秘密情報と個人情報", "除けないものは PR に書かず"),
-        "### 探す役と投票役に共通の依頼": ("対象を変えない", "push・投稿・install・外部に影響する操作・戻せない操作はしない",
-                                "書き込む先と削除する先をすべて、写しかテスト用のデータに向ける", "向けられないときは、実行しない", "「実行してよい条件」を守る", "誰が書いたか"),
-        "### 1. 指摘を探す": ("共通の項目",),
-        "### 2. 投票で確かめる": ("共通の項目", "Critical か High とした指摘、秘密情報に関わる指摘、安全上の問題は、取り下げさせない",
-                           "足せなくても投票にかける"),
+        ("review.md", "### 安全の決まり"): (
+            "他人のコードは、読むまで実行しない", "レビューのために取ってきたリポジトリは、例外にしない",
+            "戻せない操作は、実行しない", "書き込む先と削除する先をすべて", "向けられないときは、実行しない",
+            "直したあとの確認でも守る"),
+        ("review.md", "### 結果の書き方"): ("秘密情報と個人情報", "除けないものは PR に書かず"),
+        ("review.md", "### 1. 指摘を探す"): ("秘密情報に関わる指摘と、安全上の問題", "足せなくても投票にかける", "`REVIEW.md` が例外としたものを除く"),
+        ("review.md", "### PR に書かない指摘"): ("PR の本文にもコメントにも書かず、件数にも含めない", "秘密情報に関わる指摘", "直していない安全上の問題"),
+        ("review-prompts.md", "## 共通"): (
+            "サブエージェントは起動しない", "対象を変えない", "push・投稿・install・外部に影響する操作・戻せない操作はしない",
+            "書き込む先と削除する先をすべて", "向けられないときは、実行しない", "危険がないと確かめるまで、実行しない", "書いた人"),
+        ("review-prompts.md", "## 探す役"): ("リポジトリ全体", "根本原因", "この変更で古くなる記述", "この変更のリスク"),
+        ("review-prompts.md", "## 投票役"): ("確かめられない", "今回の変更が原因か"),
     }
-    for heading, expected in sections.items():
-        body = re.split(r"^#{2,3} ", text.split(f"\n{heading}\n")[1], flags=re.MULTILINE)[0]
+    for (name, heading), expected in sections.items():
         for phrase in expected:
-            assert phrase in body, (heading, phrase)
+            assert phrase in section(name, heading), (name, heading, phrase)
 
 
 def test_reference_git_flowの段階5にPR本文の項目がある():
